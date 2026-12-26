@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shinianjava.application.persistence.OperationMapper">
+ <resultMap id="row" type="com.shinianjava.application.persistence.OperationMapper$Row">
+  <constructor>
+   <arg column="work_id" javaType="java.lang.String"/><arg column="conversation_id" javaType="java.lang.String"/>
+   <arg column="id" javaType="java.lang.String"/><arg column="kind" javaType="java.lang.String"/>
+   <arg column="payload_json" javaType="java.lang.String"/><arg column="status" javaType="java.lang.String"/>
+   <arg column="result_json" javaType="java.lang.String"/><arg column="failure_status" javaType="java.lang.Integer"/>
+   <arg column="effect_count" javaType="_int"/>
+   <arg column="contract_version" javaType="_int"/>
+  </constructor>
+ </resultMap>
+ <select id="find" resultMap="row">SELECT o.* FROM operations o JOIN operation_keys k ON k.work_id=o.work_id AND k.conversation_id=o.conversation_id AND k.operation_id=o.id WHERE k.work_id=#{work} AND k.conversation_id=#{conversation} AND k.kind=#{kind} AND k.client_id=#{client}</select>
+ <select id="source" resultMap="row">SELECT o.* FROM operations o JOIN operation_sources s ON s.work_id=o.work_id AND s.conversation_id=o.conversation_id AND s.operation_id=o.id WHERE s.work_id=#{work} AND s.conversation_id=#{conversation} AND s.kind=#{kind} AND s.source_message_index=#{source}</select>
+ <select id="byId" resultMap="row">SELECT * FROM operations WHERE work_id=#{work} AND conversation_id=#{conversation} AND id=#{id}</select>
+ <select id="sourceIsAuthor" resultType="boolean">SELECT EXISTS(SELECT 1 FROM conversation_messages WHERE work_id=#{work} AND conversation_id=#{conversation} AND message_index=#{source} AND role='user')</select>
+ <select id="keyCount" resultType="long">SELECT COUNT(*) FROM operation_keys WHERE kind=#{kind}</select>
+ <insert id="insert">INSERT INTO operations(work_id,conversation_id,id,kind,payload_json,status,created_at,updated_at) VALUES(#{work},#{conversation},#{id},#{kind},#{payload},'RUNNING',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))</insert>
+ <insert id="key">INSERT INTO operation_keys(work_id,conversation_id,kind,client_id,operation_id) VALUES(#{row.work},#{row.conversation},#{row.kind},#{client},#{row.id})</insert>
+ <insert id="bindSource">INSERT INTO operation_sources(work_id,conversation_id,kind,source_message_index,operation_id) VALUES(#{row.work},#{row.conversation},#{row.kind},#{source},#{row.id})</insert>
+ <update id="complete">UPDATE operations SET status=#{status},result_json=#{result},failure_status=NULL,updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{row.work} AND conversation_id=#{row.conversation} AND id=#{row.id}</update>
+ <update id="fail">UPDATE operations SET status='FAILED',failure_status=#{status},updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{row.work} AND conversation_id=#{row.conversation} AND id=#{row.id} AND status='RUNNING'</update>
+ <delete id="releaseSource">DELETE FROM operation_sources WHERE work_id=#{work} AND conversation_id=#{conversation} AND operation_id=#{id}</delete>
+ <update id="effect">UPDATE operations SET effect_count=effect_count+1,updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{work} AND conversation_id=#{conversation} AND id=#{id} AND status='RUNNING'</update>
+ <update id="recover">UPDATE operations SET status='INTERRUPTED',updated_at=UTC_TIMESTAMP(6) WHERE status='RUNNING'</update>
+ <delete id="releaseInterruptedSources">DELETE s FROM operation_sources s JOIN operations o ON o.work_id=s.work_id AND o.conversation_id=s.conversation_id AND o.id=s.operation_id WHERE o.status='INTERRUPTED' AND (o.effect_count=0 OR o.kind='REQUIREMENT_ANSWER')</delete>
+</mapper>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shinianjava.memory.conversation.storage.ConversationDigestMapper">
+ <resultMap id="row" type="com.shinianjava.memory.conversation.storage.ConversationDigestMapper$Row">
+  <constructor>
+   <arg column="work_id" javaType="java.lang.String"/><arg column="conversation_id" javaType="java.lang.String"/>
+   <arg column="from_index" javaType="_int"/><arg column="through_index" javaType="_int"/>
+   <arg column="source_hash" javaType="java.lang.String"/><arg column="prompt_version" javaType="java.lang.String"/>
+   <arg column="model_name" javaType="java.lang.String"/><arg column="items_json" javaType="java.lang.String"/>
+  </constructor>
+ </resultMap>
+ <select id="list" resultMap="row">SELECT work_id,conversation_id,from_index,through_index,source_hash,prompt_version,model_name,items_json FROM conversation_digests WHERE work_id=#{work} AND conversation_id=#{conversation} ORDER BY from_index,through_index,prompt_version</select>
+ <insert id="insert">INSERT INTO conversation_digests(work_id,conversation_id,from_index,through_index,source_hash,prompt_version,model_name,items_json,created_at) VALUES(#{work},#{conversation},#{from},#{through},#{hash},#{protocol},#{model},#{items},UTC_TIMESTAMP(6))</insert>
+</mapper>

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": "outline-routing-v2",
+  "status": "AMBIGUOUS",
+  "intents": [
+    {
+      "type": "REQUEST_OUTLINE_REVISION",
+      "targetRef": "outline:2",
+      "evidence": [{"messageRef": "user:0", "quote": "我要改结局"}]
+    },
+    {
+      "type": "ASK_ABOUT_OUTLINE",
+      "targetRef": "outline:2",
+      "evidence": [{"messageRef": "user:0", "quote": "还想问为何哥哥失踪"}]
+    }
+  ],
+  "relation": "UNRESOLVED",
+  "revisionRequest": null,
+  "ambiguityCode": "UNSPECIFIED",
+  "confidence": 0.55
+}

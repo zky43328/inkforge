@@ -1,0 +1,218 @@
+# 当前主线：作品与创作讨论。历史练习已移至 http/legacy.http。
+# 按需逐条运行；末尾 /replies 请求会真实调用 DeepSeek。
+
+### 从灵感建立作品：预期 201，自动记住返回的作品 ID
+POST http://localhost:8080/works
+Content-Type: application/json
+
+{
+  "idea": "一个人收到未来自己寄来的信，我希望结局温暖。"
+}
+
+> {%
+    if (response.status === 201) {
+        client.global.set("workId", response.body.id);
+    }
+%}
+
+### 查询刚创建的作品：先运行上面的创建请求，预期 200
+GET http://localhost:8080/works/{{workId}}
+
+### 查询不存在的作品：预期 404
+GET http://localhost:8080/works/not-exist
+
+### 空灵感：预期 400
+POST http://localhost:8080/works
+Content-Type: application/json
+
+{
+  "idea": ""
+}
+
+### 全空格灵感：预期 400
+POST http://localhost:8080/works
+Content-Type: application/json
+
+{
+  "idea": "   "
+}
+
+
+### 为作品创建会话：先运行创建作品请求，预期 201
+POST http://localhost:8080/works/{{workId}}/conversations
+
+> {%
+    if (response.status === 201) {
+        client.global.set("workConversationId", response.body.id);
+    }
+%}
+
+### 为不存在的作品创建会话：预期 404
+POST http://localhost:8080/works/not-exist/conversations
+
+
+### 查询作品下的会话：先创建作品和会话，预期 200
+GET http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}
+
+### 查询不存在的会话：预期 404
+GET http://localhost:8080/works/{{workId}}/conversations/not-exist
+
+### 创建另一部作品用于归属检查：预期 201，不替换原 workId
+POST http://localhost:8080/works
+Content-Type: application/json
+
+{
+  "idea": "午夜来客：一个结局恐怖的故事。"
+}
+
+> {%
+    if (response.status === 201) {
+        client.global.set("otherWorkId", response.body.id);
+    }
+%}
+
+### 两个 ID 都存在，但会话属于原作品：预期 403
+GET http://localhost:8080/works/{{otherWorkId}}/conversations/{{workConversationId}}
+
+
+### 向作品会话写入作者消息：先创建作品和会话，预期 201
+POST http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}/messages
+Content-Type: application/json
+
+{
+  "content": "我希望结局温暖，但中间有一次反转。"
+}
+
+### 读取作品会话消息：预期 200，新会话为 []
+GET http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}/messages
+
+### 错误作品读取会话消息：先创建另一部作品，预期 403
+GET http://localhost:8080/works/{{otherWorkId}}/conversations/{{workConversationId}}/messages
+
+### 错误作品写入会话消息：预期 403，原会话历史不应改变
+POST http://localhost:8080/works/{{otherWorkId}}/conversations/{{workConversationId}}/messages
+Content-Type: application/json
+
+{
+  "content": "这条消息不应该被保存。"
+}
+
+### 再次读取原会话，确认没有写入上面的失败消息
+GET http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}/messages
+
+### 空白消息：预期 400，不应追加到历史
+POST http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}/messages
+Content-Type: application/json
+
+{
+  "content": "   "
+}
+
+
+### 生成并保存讨论回复：先创建作品、会话并发送作者消息；预期 201，会调用 DeepSeek
+POST http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}/replies
+
+### 查询生成后的历史：应包含原作者消息和一条 assistant 回复
+GET http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}/messages
+
+### 没有新作者消息再次生成：上次已成功时预期 409，不应再调模型
+POST http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}/replies
+
+### 错误作品生成回复：先创建另一部作品，预期 403，不应调模型
+POST http://localhost:8080/works/{{otherWorkId}}/conversations/{{workConversationId}}/replies
+
+### 发送下一轮要求：预期 201；再运行上面的生成请求继续讨论
+POST http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}/messages
+Content-Type: application/json
+
+{
+  "content": "设定在沿海小城，主角是一位退休邮递员。"
+}
+
+
+### 确认结局要求：先创建作品、会话并发送首条作者消息；预期 200，不调用模型
+# 下标从 0 开始。先 GET 消息历史确认来源；value 由作者明确确认。
+PUT http://localhost:8080/works/{{workId}}/requirements/ending
+Content-Type: application/json
+
+{
+  "value": "结局温暖，中间有一次反转",
+  "sourceConversationId": "{{workConversationId}}",
+  "sourceMessageIndex": 0
+}
+
+### 查询作品的当前有效要求：预期 200；尚未确认时返回 []
+GET http://localhost:8080/works/{{workId}}/requirements
+
+### 无效来源更新：预期 400；之前的 ending 应保持原值
+PUT http://localhost:8080/works/{{workId}}/requirements/ending
+Content-Type: application/json
+
+{
+  "value": "这次更新不应生效",
+  "sourceConversationId": "{{workConversationId}}",
+  "sourceMessageIndex": -1
+}
+
+### 再次查询：确认失败的更新没有覆盖原值
+GET http://localhost:8080/works/{{workId}}/requirements
+
+### 不存在作品的要求：预期 404
+GET http://localhost:8080/works/not-exist/requirements
+
+### 创建大纲待审版本：先运行作品创建请求，预期 201
+POST http://localhost:8080/works/{{workId}}/outlines
+Content-Type: application/json
+
+{
+  "content": "第一幕：主角收到未来来信；第二幕：追查寄信人；第三幕：选择是否改变结局。",
+  "sourceMessageIndex": 0
+}
+
+> {%
+    if (response.status === 201) {
+        client.global.set("outlineVersion", response.body.version);
+    }
+%}
+
+### 查询作品的全部大纲版本：预期 200
+GET http://localhost:8080/works/{{workId}}/outlines
+
+### 查询当前正式大纲：尚未采用时预期 404
+GET http://localhost:8080/works/{{workId}}/outlines/current
+
+### 采用指定大纲版本：预期 200，状态变为 ACCEPTED
+POST http://localhost:8080/works/{{workId}}/outlines/{{outlineVersion}}/accept
+
+### 再次查询当前正式大纲：预期 200
+GET http://localhost:8080/works/{{workId}}/outlines/current
+
+### 使用会话最新作者消息审阅大纲：预期 200
+# 默认 enabled=false，规则基线通常返回 ASK_CONFIRMATION；V2 的启用和动作说明见 docs/outline-routing-v2.md。
+POST http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}/outline-review
+Content-Type: application/json
+
+{
+  "targetOutlineVersion": {{outlineVersion}}
+}
+
+### 使用会话消息和完整修订稿创建新的待审大纲：预期 200
+# 只有当 decision.action 为 REVISE 时，才会使用完整修订稿；复合请求若需追问，即使带稿也不保存。
+POST http://localhost:8080/works/{{workId}}/conversations/{{workConversationId}}/outline-review
+Content-Type: application/json
+
+{
+  "targetOutlineVersion": {{outlineVersion}},
+  "revisedOutlineContent": "修订后的完整大纲：第二幕改为压抑追查，第三幕保留温暖反转。"
+}
+
+
+### I04 有状态追问与重复请求：使用独立样例文件
+# 见 http/outline-clarification-i04.http，从新作品／会话开始，避免上面的已采用状态干扰。
+# 需 enabled=true、schema-version=v2；手动执行会调用真实 DeepSeek，本轮未执行付费验收。
+# 文档见 docs/outline-clarification-i04.md。不要重复追加消息来重试同一审阅操作。
+
+
+### I05 路由轨迹、手动导出与不写稿的回放
+# http/outline-routing-i05.http 的第一项可直接回放手工演示样本；只需本地后端启动，无需 API Key／真实作品。
+# 查询实际轨迹仍需先有 I04 带身份 V2 操作。文档见 docs/outline-routing-trace-i05.md。

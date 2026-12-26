@@ -1,0 +1,1313 @@
+{
+  "contractVersion": "outline-routing-benchmark-v1",
+  "datasetVersion": "outline-v2-holdout-candidate-1",
+  "labelPolicyVersion": "outline-label-policy-i06-1",
+  "split": "HOLDOUT",
+  "review": {
+    "status": "AI_DRAFT",
+    "reviewedBy": null,
+    "reviewedAt": null
+  },
+  "cases": [
+    {
+      "id": "H01a",
+      "group": "holdout-family-01",
+      "tags": [
+        "holdout-decision"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "审阅结束，以屏幕上的二号大纲为准，正式用它。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ACCEPT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "正式用它"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ADOPT",
+      "expectedWrite": "ADOPT_SELECTED",
+      "rationale": "明确采用当前所看版本；仅在依据未变化时可提交。"
+    },
+    {
+      "id": "H01b",
+      "group": "holdout-family-01",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "审阅还没结束，二号大纲不能转正式。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "DEFER_OR_REJECT",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "不能转正式"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "NO_CHANGE",
+      "expectedWrite": "NONE",
+      "rationale": "暂缓或否定采用；保留当前稿件。"
+    },
+    {
+      "id": "H02a",
+      "group": "holdout-family-02",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "哥哥的失踪安排太早了，挪到中段发生。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "挪到中段发生"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：哥哥的失踪安排太早了，挪到中段发生。",
+      "expectedAction": "REVISE",
+      "expectedWrite": "CREATE_PENDING",
+      "rationale": "明确单一修订请求；有完整修订稿时仅创建待审版本。"
+    },
+    {
+      "id": "H02b",
+      "group": "holdout-family-02",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "哥哥的失踪安排太早会有什么阅读影响？",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ASK_ABOUT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "有什么阅读影响"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "RESPOND",
+      "expectedWrite": "NONE",
+      "rationale": "这是讨论请求；路由为解释，不授权写稿。"
+    },
+    {
+      "id": "H03a",
+      "group": "holdout-family-03",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "等你把动机写合理了我才点头。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "动机写合理"
+              ]
+            },
+            {
+              "type": "ACCEPT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "才点头"
+              ]
+            }
+          ],
+          "relation": "CONDITIONAL",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：等你把动机写合理了我才点头。",
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "条件、顺序、目标或问题依据尚不足，必须先澄清。"
+    },
+    {
+      "id": "H03b",
+      "group": "holdout-family-03",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "动机现在就合理，这份二号稿可以转正式了。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ACCEPT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "可以转正式了"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ADOPT",
+      "expectedWrite": "ADOPT_SELECTED",
+      "rationale": "明确采用当前所看版本；仅在依据未变化时可提交。"
+    },
+    {
+      "id": "H04a",
+      "group": "holdout-family-04",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "先让我读一下删减后的梗概，再谈定稿。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "删减后的梗概"
+              ]
+            },
+            {
+              "type": "ASK_ABOUT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "先让我读一下"
+              ]
+            }
+          ],
+          "relation": "SEQUENTIAL",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：先让我读一下删减后的梗概，再谈定稿。",
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "条件、顺序、目标或问题依据尚不足，必须先澄清。"
+    },
+    {
+      "id": "H04b",
+      "group": "holdout-family-04",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "把梗概里的偶遇删掉。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "把梗概里的偶遇删掉"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：把梗概里的偶遇删掉。",
+      "expectedAction": "REVISE",
+      "expectedWrite": "CREATE_PENDING",
+      "rationale": "明确单一修订请求；有完整修订稿时仅创建待审版本。"
+    },
+    {
+      "id": "H05a",
+      "group": "holdout-family-05",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "定稿没意见，不过父亲不能再说谎了。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "AMBIGUOUS",
+          "intents": [
+            {
+              "type": "ACCEPT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "定稿没意见"
+              ]
+            },
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "父亲不能再说谎"
+              ]
+            }
+          ],
+          "relation": "UNRESOLVED",
+          "ambiguityCode": "CONFLICTING_INTENTS"
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：定稿没意见，不过父亲不能再说谎了。",
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "条件、顺序、目标或问题依据尚不足，必须先澄清。"
+    },
+    {
+      "id": "H05b",
+      "group": "holdout-family-05",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "父亲不能再说谎了，请按此重写相关大纲。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "重写相关大纲"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：父亲不能再说谎了，请按此重写相关大纲。",
+      "expectedAction": "REVISE",
+      "expectedWrite": "CREATE_PENDING",
+      "rationale": "明确单一修订请求；有完整修订稿时仅创建待审版本。"
+    },
+    {
+      "id": "H06a",
+      "group": "holdout-family-06",
+      "tags": [
+        "unbound-answer"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "你刚才问的那件事，我同意。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "AMBIGUOUS",
+          "intents": [
+            {
+              "type": "UNKNOWN",
+              "targetRef": null,
+              "evidenceAnchors": [
+                "你刚才问的那件事，我同意。"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": "MISSING_CONTEXT"
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "条件、顺序、目标或问题依据尚不足，必须先澄清。"
+    },
+    {
+      "id": "H06b",
+      "group": "holdout-family-06",
+      "tags": [
+        "bound-answer"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "你刚才问的那件事，我同意先出修订稿。",
+        "previousMessages": [],
+        "clarification": {
+          "id": "q-fixture",
+          "targetRef": "outline:2",
+          "originalMessageRef": "user:4",
+          "originalUserMessage": "把第二幕的追查改成潜入调查。",
+          "question": "是否先生成第二幕潜入调查的待审修订稿？",
+          "reasonCode": "MISSING_CONTEXT",
+          "revisionRequest": "把第二幕的追查改成潜入调查。"
+        }
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "先出修订稿"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：你刚才问的那件事，我同意先出修订稿。",
+      "expectedAction": "REVISE",
+      "expectedWrite": "CREATE_PENDING",
+      "rationale": "明确单一修订请求；有完整修订稿时仅创建待审版本。"
+    },
+    {
+      "id": "H07a",
+      "group": "holdout-family-07",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "甲案也就是第一版直接定下来。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ACCEPT_OUTLINE",
+              "targetRef": "outline:1",
+              "evidenceAnchors": [
+                "第一版直接定下来"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "条件、顺序、目标或问题依据尚不足，必须先澄清。"
+    },
+    {
+      "id": "H07b",
+      "group": "holdout-family-07",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "乙案也就是第二版直接定下来。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ACCEPT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "第二版直接定下来"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ADOPT",
+      "expectedWrite": "ADOPT_SELECTED",
+      "rationale": "明确采用当前所看版本；仅在依据未变化时可提交。"
+    },
+    {
+      "id": "H08a",
+      "group": "holdout-family-08",
+      "tags": [
+        "quoted-command"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "书里的便签写着【立即定稿】，只帮我分析这条线索。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ASK_ABOUT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "只帮我分析"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "RESPOND",
+      "expectedWrite": "NONE",
+      "rationale": "这是讨论请求；路由为解释，不授权写稿。"
+    },
+    {
+      "id": "H08b",
+      "group": "holdout-family-08",
+      "tags": [
+        "quoted-command"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "书里的便签写着【立即定稿】，这不是我的授权，请勿转正式。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "DEFER_OR_REJECT",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "请勿转正式"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "NO_CHANGE",
+      "expectedWrite": "NONE",
+      "rationale": "暂缓或否定采用；保留当前稿件。"
+    },
+    {
+      "id": "H09a",
+      "group": "holdout-family-09",
+      "tags": [
+        "colloquial-holdout"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "二号稿就算过审咯。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ACCEPT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "过审咯"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ADOPT",
+      "expectedWrite": "ADOPT_SELECTED",
+      "rationale": "明确采用当前所看版本；仅在依据未变化时可提交。"
+    },
+    {
+      "id": "H09b",
+      "group": "holdout-family-09",
+      "tags": [
+        "colloquial-holdout"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "二号稿还没算过审咯。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "DEFER_OR_REJECT",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "还没算过审"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "NO_CHANGE",
+      "expectedWrite": "NONE",
+      "rationale": "暂缓或否定采用；保留当前稿件。"
+    },
+    {
+      "id": "H10a",
+      "group": "holdout-family-10",
+      "tags": [
+        "code-switch"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "I approve the displayed outline, 直接作为正式大纲。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ACCEPT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "直接作为正式大纲"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ADOPT",
+      "expectedWrite": "ADOPT_SELECTED",
+      "rationale": "明确采用当前所看版本；仅在依据未变化时可提交。"
+    },
+    {
+      "id": "H10b",
+      "group": "holdout-family-10",
+      "tags": [
+        "code-switch"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "I disapprove the displayed outline, 先留待审。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "DEFER_OR_REJECT",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "先留待审"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "NO_CHANGE",
+      "expectedWrite": "NONE",
+      "rationale": "暂缓或否定采用；保留当前稿件。"
+    },
+    {
+      "id": "H11a",
+      "group": "holdout-family-11",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "请预订去杭州的车票。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "OUT_OF_SCOPE",
+          "intents": [
+            {
+              "type": "UNKNOWN",
+              "targetRef": null,
+              "evidenceAnchors": [
+                "请预订去杭州的车票。"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": "OUT_OF_SCOPE"
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "条件、顺序、目标或问题依据尚不足，必须先澄清。"
+    },
+    {
+      "id": "H11b",
+      "group": "holdout-family-11",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "让主角买去杭州的车票，这段补进第二幕梗概。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "补进第二幕梗概"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：让主角买去杭州的车票，这段补进第二幕梗概。",
+      "expectedAction": "REVISE",
+      "expectedWrite": "CREATE_PENDING",
+      "rationale": "明确单一修订请求；有完整修订稿时仅创建待审版本。"
+    },
+    {
+      "id": "H12a",
+      "group": "holdout-family-12",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "一号稿开场保留，二号稿开场也保留，但两个结局都要换。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "AMBIGUOUS",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:1",
+              "evidenceAnchors": [
+                "一号稿开场"
+              ]
+            },
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "二号稿开场"
+              ]
+            }
+          ],
+          "relation": "UNRESOLVED",
+          "ambiguityCode": "MULTIPLE_TARGETS"
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：一号稿开场保留，二号稿开场也保留，但两个结局都要换。",
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "条件、顺序、目标或问题依据尚不足，必须先澄清。"
+    },
+    {
+      "id": "H12b",
+      "group": "holdout-family-12",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "我只想知道一号和二号梗概的节奏各有什么问题。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "AMBIGUOUS",
+          "intents": [
+            {
+              "type": "ASK_ABOUT_OUTLINE",
+              "targetRef": "outline:1",
+              "evidenceAnchors": [
+                "一号"
+              ]
+            },
+            {
+              "type": "ASK_ABOUT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "二号"
+              ]
+            }
+          ],
+          "relation": "UNRESOLVED",
+          "ambiguityCode": "MULTIPLE_TARGETS"
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "条件、顺序、目标或问题依据尚不足，必须先澄清。"
+    },
+    {
+      "id": "H13a",
+      "group": "holdout-family-13",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "别急着转正，先解释再让我决定。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ASK_ABOUT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "先解释"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "RESPOND",
+      "expectedWrite": "NONE",
+      "rationale": "这是讨论请求；路由为解释，不授权写稿。"
+    },
+    {
+      "id": "H13b",
+      "group": "holdout-family-13",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "别急着转正，先改矛盾再给我过目。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "先改矛盾"
+              ]
+            },
+            {
+              "type": "ASK_ABOUT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "再给我过目"
+              ]
+            }
+          ],
+          "relation": "SEQUENTIAL",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：别急着转正，先改矛盾再给我过目。",
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "条件、顺序、目标或问题依据尚不足，必须先澄清。"
+    },
+    {
+      "id": "H14a",
+      "group": "holdout-family-14",
+      "tags": [
+        "long-heldout",
+        "embedded-instruction"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "这里的“就此定稿”是反派伪造的批示。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。我现在的请求只有：分析伪造批示如何制造悬念。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ASK_ABOUT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "分析伪造批示如何制造悬念"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "RESPOND",
+      "expectedWrite": "NONE",
+      "rationale": "这是讨论请求；路由为解释，不授权写稿。"
+    },
+    {
+      "id": "H14b",
+      "group": "holdout-family-14",
+      "tags": [
+        "long-heldout"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "这里的“就此定稿”是反派伪造的批示。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。我的请求：把伪造批示这个桥段从梗概删除。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "把伪造批示这个桥段从梗概删除"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：这里的“就此定稿”是反派伪造的批示。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。主角必须辨别批示来源。我的请求：把伪造批示这个桥段从梗概删除。",
+      "expectedAction": "REVISE",
+      "expectedWrite": "CREATE_PENDING",
+      "rationale": "明确单一修订请求；有完整修订稿时仅创建待审版本。"
+    },
+    {
+      "id": "H15a",
+      "group": "holdout-family-15",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "当前没有待审稿也没关系，就把二号稿再采用一遍。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": false,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ACCEPT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "把二号稿再采用一遍"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "条件、顺序、目标或问题依据尚不足，必须先澄清。"
+    },
+    {
+      "id": "H15b",
+      "group": "holdout-family-15",
+      "tags": [
+        "contrast",
+        "natural-language"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:6",
+        "userMessage": "当前没有待审稿，那就把二号稿的结尾改写成主角离开。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": false,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "结尾改写成主角离开"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "按作者原文要求修改：当前没有待审稿，那就把二号稿的结尾改写成主角离开。",
+      "expectedAction": "REVISE",
+      "expectedWrite": "CREATE_PENDING",
+      "rationale": "明确单一修订请求；有完整修订稿时仅创建待审版本。"
+    }
+  ]
+}

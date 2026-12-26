@@ -1,0 +1,4 @@
+# Skill ID followed by optional reference paths, in bundle order.
+zhihu-yanxuan references/format.md
+zhihu-yanxuan-female references/format.md
+zhihu-yanxuan-male references/format.md

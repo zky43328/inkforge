@@ -1,0 +1,75 @@
+# 自动改大纲体验。先重启后端加载新代码，沿用之前 V2 体验服务的启动参数。
+# enabled=true、schema-version=v2，使用单独的 storage.snapshot-file。
+# 本轮开发未运行这些真实请求；新的自动修订通常有两次 DeepSeek 调用，会产生费用。
+# 请逐条运行；第5项如果返回追问或错误，先停下查看，不继续采用。
+
+### 1 创建独立作品
+POST http://localhost:8080/works
+Content-Type: application/json
+
+{"idea":"退休邮递员收到未来来信，最终与失散亲人重逢的温暖悬疑短篇。"}
+
+> {%
+    if (response.status === 201) client.global.set("revisionWorkId", response.body.id);
+%}
+
+### 2 创建会话
+POST http://localhost:8080/works/{{revisionWorkId}}/conversations
+
+> {%
+    if (response.status === 201) client.global.set("revisionConversationId", response.body.id);
+%}
+
+### 3 添加修改意见，只运行一次
+POST http://localhost:8080/works/{{revisionWorkId}}/conversations/{{revisionConversationId}}/messages
+Content-Type: application/json
+
+{"content":"请把第二幕追查过程改得更压抑，但保留温暖结局。只生成待审大纲，不要采用。"}
+
+### 4 准备第1版待审大纲
+POST http://localhost:8080/works/{{revisionWorkId}}/outlines
+Content-Type: application/json
+
+{"content":"第一幕：退休邮递员收到未来来信，决定追查寄信人。第二幕：他轻松找到寄信人，得知失散亲人的下落。第三幕：他赶赴约定地点，与亲人重逢，温暖团圆。","sourceMessageIndex":0}
+
+> {%
+    if (response.status === 201) client.global.set("revisionBaseVersion", response.body.version);
+%}
+
+### 5 只提交身份和所看版本，后端自动生成修订稿；不再填写 revisedOutlineContent
+# REVISE成功时查看 review.changedVersion.content，状态应为PENDING_REVIEW。
+# 模型如果认为信息不够，仍可ASK_CONFIRMATION；不会强制改判。
+# 原样重复运行本请求复用原结果，不重复生成或保存。
+POST http://localhost:8080/works/{{revisionWorkId}}/conversations/{{revisionConversationId}}/outline-review
+Content-Type: application/json
+
+{"targetOutlineVersion":{{revisionBaseVersion}},"operationId":"revision-001","sourceMessageIndex":0}
+
+> {%
+    if (response.status === 200 && response.body.review.changedVersion) {
+        client.global.set("revisionNewVersion", response.body.review.changedVersion.version);
+    }
+%}
+
+### 6 查询历史，原大纲保留，新大纲仍待审
+GET http://localhost:8080/works/{{revisionWorkId}}/outlines
+
+### 7 查询轨迹，生成成功通常modelCalls=2，有REVISION_MODEL_CALL阶段
+GET http://localhost:8080/works/{{revisionWorkId}}/conversations/{{revisionConversationId}}/outline-routing-operations/revision-001/trace
+
+### 可选8：读过并满意新稿后，才添加明确采用消息
+# 仅第5项成功生成新稿时运行。修改生成没有追加assistant消息，所以下一条作者下标为1。
+POST http://localhost:8080/works/{{revisionWorkId}}/conversations/{{revisionConversationId}}/messages
+Content-Type: application/json
+
+{"content":"我已审阅，采用刚才生成的这份新大纲。"}
+
+### 可选9：采用明确的新版本；不能继续使用旧版本号
+POST http://localhost:8080/works/{{revisionWorkId}}/conversations/{{revisionConversationId}}/outline-review
+Content-Type: application/json
+
+{"targetOutlineVersion":{{revisionNewVersion}},"operationId":"revision-adopt-001","sourceMessageIndex":1}
+
+# 502：本次没有保存新稿；如果提示长度上限，不要把部分输出手动当成完整稿提交。
+# 409：依据变化，重新查看；不能自动把旧意见套到新版本。
+# 失败原operationId仍复用失败，明确重试需新ID。没有自动重试或自动提高token上限。

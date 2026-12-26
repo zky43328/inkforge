@@ -1,0 +1,64 @@
+spring:
+  # Legacy mode has no database; mysql profile explicitly configures its own pool.
+  autoconfigure:
+    exclude: org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+  application:
+    name: shinian-java
+  web:
+    error:
+      include-message: always
+
+deepseek:
+  model: deepseek-flash
+  request-timeout-millis: 60000
+  # 完整大纲及修订稿的输出预算；意图判断仍使用原1024上限。
+  outline-max-output-tokens: 8192
+  outline-intent:
+    enabled: false
+    # v2 先单独验收，真实回归前保留 v1 为默认；enabled=false 时不请求模型。
+    schema-version: v1
+
+storage:
+  snapshot-file: data/writing-snapshot.json
+
+# OpenAI Chat Completions compatible endpoint. Runtime changes are available in the studio's model settings.
+# Defaults fall back to the historical DeepSeek settings above; no API key is stored here.
+llm:
+  endpoint: ${LLM_ENDPOINT:https://api.deepseek.com/chat/completions}
+  model: ${LLM_MODEL:${deepseek.model}}
+  request-timeout-millis: ${LLM_REQUEST_TIMEOUT_MILLIS:${deepseek.request-timeout-millis}}
+  json-output: ${LLM_JSON_OUTPUT:JSON_OBJECT}
+  thinking: ${LLM_THINKING:AUTO}
+  token-parameter: ${LLM_TOKEN_PARAMETER:MAX_TOKENS}
+  tool-calling: ${LLM_TOOL_CALLING:true}
+
+agent:
+  memory:
+    chapter:
+      # Derived extraction is opt-in; adoption always records a durable pending task.
+      enabled: false
+    digest:
+      # Opt in after choosing a model/call budget; saved summaries remain readable when disabled.
+      enabled: false
+      max-source-bytes: 24576
+      max-segment-messages: 8
+  # Optional external host adapter. The product dialogue uses Studio, ModelClient and our Harness.
+  host:
+    enabled: false
+  proposal:
+    max-model-calls: 3
+    max-tool-attempts: 3
+    max-output-tokens: 8192
+    max-duration-millis: 120000
+    max-arguments-bytes: 65536
+    max-outline-chars: 16000
+    max-input-bytes: 131072
+    max-operations: 1024
+  readonly:
+    max-model-calls: 3
+    max-tool-attempts: 3
+    max-calls-per-turn: 2
+    max-output-tokens: 2048
+    max-duration-millis: 90000
+    max-arguments-bytes: 4096
+    max-outline-chars: 16000

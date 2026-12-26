@@ -1,0 +1,131 @@
+# L11b：逐项运行。第9和13项分别最多调用一次真实模型，会产生API费用，不自动重试。
+# 仅使用原独立体验后端及独立storage.snapshot-file；助手开发未执行这些请求。
+# 若原服务尚未加载新代码，请自行重启，再从第1项重建内存作品／会话。
+# 第4—6项是人工大纲夹具；生产创作仍由作者读完满意后明确采用。
+@baseUrl = http://localhost:8080
+
+### 1 创建独立作品
+POST {{baseUrl}}/works
+Content-Type: application/json
+
+{"idea":"邮递员寻找亲人，八千字悬疑短篇，用于体验平台自然语言选择。"}
+
+> {%
+    if (response.status === 201) client.global.set("publicationLangWork", response.body.id);
+%}
+
+### 2 创建会话
+POST {{baseUrl}}/works/{{publicationLangWork}}/conversations
+
+> {%
+    if (response.status === 201) client.global.set("publicationLangConversation", response.body.id);
+%}
+
+### 3 无模型准备查询：应REQUIRE_OUTLINE
+GET {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/publication-setup
+
+### 4 人工测试夹具的作者消息，下标0，仅运行一次
+POST {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/messages
+Content-Type: application/json
+
+{"content":"测试大纲：邮递员收到未来来信，在寻找亲人的途中解开误会，最终温暖重逢。"}
+
+### 5 人工建立待审稿，无模型调用
+POST {{baseUrl}}/works/{{publicationLangWork}}/outlines
+Content-Type: application/json
+
+{"content":"第一幕发现来信；第二幕误信亲人离世，追索旧日线索；第三幕揭开来信真相，与亲人重逢。","sourceMessageIndex":0}
+
+> {%
+    if (response.status === 201) client.global.set("publicationLangFixtureOutline", response.body.version);
+%}
+
+### 6 明确采用上述测试夹具
+POST {{baseUrl}}/works/{{publicationLangWork}}/outlines/{{publicationLangFixtureOutline}}/accept
+
+### 7 查询展示给作者的固定问题和选项，记录这次看到的版本
+GET {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/publication-setup
+
+> {%
+    if (response.status === 200) {
+        client.global.set("publicationLangAskOutline", response.body.basis.acceptedOutlineVersion);
+        client.global.set("publicationLangAskRequirements", response.body.basis.requirementVersion);
+        client.global.set("publicationLangAskSelection", response.body.basis.selectionRevision);
+    }
+%}
+
+### 8 作者只回答平台未回答频道，下标1，仅运行一次
+POST {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/messages
+Content-Type: application/json
+
+{"content":"知乎"}
+
+### 9 真实语义判断：期望200 ASK_DETAILS，receipt=null，未保存平台
+# 同编号重发只回放；先看outcome，若偏离期望，停止后续步骤并保留响应。
+POST {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/publication-selections
+Content-Type: application/json
+
+{"operationId":"platform-language-ask-001","expectedOutlineVersion":{{publicationLangAskOutline}},"expectedRequirementVersion":{{publicationLangAskRequirements}},"expectedSelectionRevision":{{publicationLangAskSelection}},"input":{"type":"MESSAGE","sourceMessageIndex":1}}
+
+> {%
+    client.test("只说知乎应询问频道", function () {
+        client.assert(response.status === 200 && response.body.outcome === "ASK_DETAILS");
+    });
+%}
+
+### 10 无模型查询：仍SELECT_PLATFORM，平台revision=0
+GET {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/publication-setup
+
+> {%
+    if (response.status === 200) {
+        client.global.set("publicationLangSelectOutline", response.body.basis.acceptedOutlineVersion);
+        client.global.set("publicationLangSelectRequirements", response.body.basis.requirementVersion);
+        client.global.set("publicationLangSelectSelection", response.body.basis.selectionRevision);
+    }
+%}
+
+### 11 作者回答频道，下标2，仅运行一次
+# 追问API未自动追加assistant消息，因此新作者消息是2而非3。
+POST {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/messages
+Content-Type: application/json
+
+{"content":"别选男频，就用知乎女频，平台配置选女频。"}
+
+### 12 检查完整实际消息：3条user，确认本次来源下标2
+GET {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/messages
+
+### 13 真实语义判断：期望200 SELECTED，女频、MESSAGE来源2、revision=1
+POST {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/publication-selections
+Content-Type: application/json
+
+{"operationId":"platform-language-female-001","expectedOutlineVersion":{{publicationLangSelectOutline}},"expectedRequirementVersion":{{publicationLangSelectRequirements}},"expectedSelectionRevision":{{publicationLangSelectSelection}},"input":{"type":"MESSAGE","sourceMessageIndex":2}}
+
+> {%
+    client.test("明确选择女频", function () {
+        client.assert(response.status === 200 && response.body.outcome === "SELECTED");
+        client.assert(response.body.receipt.profileId === "zhihu_yanxuan_female");
+    });
+%}
+
+### 14 查询原操作，无模型调用；响应丢失先查它，不直接换编号
+GET {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/publication-selection-operations/platform-language-female-001
+
+### 15 无模型准备查询：READY_FOR_CHAPTER_SETUP，未生成正文
+GET {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/publication-setup
+
+### 可选16 同来源另一个编号复用原选择，不调用模型、不新增修订
+POST {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/publication-selections
+Content-Type: application/json
+
+{"operationId":"platform-language-female-alias","expectedOutlineVersion":{{publicationLangSelectOutline}},"expectedRequirementVersion":{{publicationLangSelectRequirements}},"expectedSelectionRevision":{{publicationLangSelectSelection}},"input":{"type":"MESSAGE","sourceMessageIndex":2}}
+
+### 可选17 旧来源回放仍是原追问；不能把旧问答重新解释为当前选择
+GET {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/publication-selection-operations/platform-language-ask-001
+
+### 可选18 平台历史应只有一次真实选择
+GET {{baseUrl}}/works/{{publicationLangWork}}/conversations/{{publicationLangConversation}}/publication-selections
+
+# 模型通信／截断／结构失败返回502、无平台保存；旧编号回放失败，依据未变时新编号才可重试。
+# 409 BASIS_CHANGED需重新查看状态和来源，不会自动改用最新版执行。
+# 404操作不存在不能证明未保存；COMMIT_RESULT_UNKNOWN需核查历史和存储，不能直接重试。
+# 更多语义样例见工程说明；本文件的期望是验收目标，不是已测真实准确率。

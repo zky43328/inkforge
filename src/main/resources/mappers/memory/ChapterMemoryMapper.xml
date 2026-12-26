@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shinianjava.memory.chapter.storage.ChapterMemoryMapper">
+ <resultMap id="row" type="com.shinianjava.memory.chapter.storage.ChapterMemoryMapper$Row"><constructor>
+  <arg column="work_id" javaType="java.lang.String"/><arg column="chapter_id" javaType="java.lang.String"/>
+  <arg column="version" javaType="_int"/><arg column="protocol" javaType="java.lang.String"/>
+  <arg column="position" javaType="_int"/><arg column="source_hash" javaType="java.lang.String"/>
+  <arg column="state" javaType="java.lang.String"/><arg column="attempts" javaType="_int"/>
+  <arg column="token" javaType="java.lang.String"/><arg column="digest_json" javaType="java.lang.String"/><arg column="failure_code" javaType="java.lang.String"/>
+ </constructor></resultMap>
+ <select id="list" resultMap="row">SELECT work_id,chapter_id,version,protocol,position,source_hash,state,attempts,token,digest_json,failure_code FROM chapter_memory_tasks WHERE work_id=#{work} ORDER BY position,version,protocol</select>
+ <insert id="enqueue">INSERT INTO chapter_memory_tasks(work_id,chapter_id,version,protocol,position,source_hash,state,created_at,updated_at) VALUES(#{work},#{chapter},#{version},#{protocol},#{position},#{hash},'PENDING',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))</insert>
+ <update id="invalidateTasks">UPDATE chapter_memory_tasks SET state='STALE',failure_code='SOURCE_CHANGED',updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{work} AND position>=#{position}<if test="structuredOnly"> AND protocol IN ('chapter-digest-1','chapter-digest-2')</if></update>
+ <update id="invalidateAttempts">UPDATE chapter_memory_attempts a JOIN chapter_memory_tasks t ON t.work_id=a.work_id AND t.chapter_id=a.chapter_id AND t.version=a.version AND t.protocol=a.protocol SET a.state='STALE',a.failure_code='SOURCE_CHANGED',a.updated_at=UTC_TIMESTAMP(6) WHERE t.work_id=#{work} AND t.position>=#{position} AND a.state='RUNNING'<if test="structuredOnly"> AND t.protocol IN ('chapter-digest-1','chapter-digest-2')</if></update>
+ <select id="hasOperation" resultType="int">SELECT COUNT(*) FROM chapter_memory_attempts WHERE work_id=#{task.work} AND chapter_id=#{task.chapter} AND version=#{task.version} AND protocol=#{task.protocol} AND operation_id=#{operation}</select>
+ <update id="claim">UPDATE chapter_memory_tasks SET state='RUNNING',attempts=attempts+1,token=#{token},failure_code=NULL,updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{task.work} AND chapter_id=#{task.chapter} AND version=#{task.version} AND protocol=#{task.protocol} AND (state='PENDING'<if test="retry"> OR state='FAILED' OR state='STALE'</if>)</update>
+ <update id="correct">UPDATE chapter_memory_tasks SET state='SUCCEEDED',digest_json=#{digest},token=NULL,failure_code=NULL,updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{task.work} AND chapter_id=#{task.chapter} AND version=#{task.version} AND protocol=#{task.protocol} AND source_hash=#{task.hash} AND state='STALE'</update>
+ <update id="correctNote">UPDATE chapter_memory_tasks SET digest_json=#{digest},updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{task.work} AND chapter_id=#{task.chapter} AND version=#{task.version} AND protocol=#{task.protocol} AND source_hash=#{task.hash} AND state='SUCCEEDED'</update>
+ <insert id="attempt">INSERT INTO chapter_memory_attempts(work_id,chapter_id,version,protocol,operation_id,token,state,created_at,updated_at) VALUES(#{task.work},#{task.chapter},#{task.version},#{task.protocol},#{operation},#{token},'RUNNING',UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))</insert>
+ <update id="finish">UPDATE chapter_memory_tasks SET state=#{state},digest_json=COALESCE(#{digest},digest_json),failure_code=#{failure},updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{task.work} AND chapter_id=#{task.chapter} AND version=#{task.version} AND protocol=#{task.protocol} AND token=#{task.token} AND state='RUNNING'</update>
+ <update id="finishAttempt">UPDATE chapter_memory_attempts SET state=#{state},failure_code=#{failure},updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{task.work} AND chapter_id=#{task.chapter} AND version=#{task.version} AND protocol=#{task.protocol} AND token=#{task.token} AND state='RUNNING'</update>
+ <update id="recoverTasks">UPDATE chapter_memory_tasks SET state='FAILED',failure_code='INTERRUPTED',updated_at=UTC_TIMESTAMP(6) WHERE state='RUNNING'</update>
+ <update id="recoverAttempts">UPDATE chapter_memory_attempts SET state='FAILED',failure_code='INTERRUPTED',updated_at=UTC_TIMESTAMP(6) WHERE state='RUNNING'</update>
+</mapper>

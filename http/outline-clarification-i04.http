@@ -1,0 +1,79 @@
+# 独立 I04 手动样例：需 enabled=true、schema-version=v2；会真实调用 DeepSeek。
+# 不要批量执行；按响应判断下一步。离线自动验证见 OutlineClarificationHttpTest。
+# 使用独立作品／会话，避免前面练习已经采用大纲或追加消息影响此流程。
+
+### 1 创建独立作品，201
+POST http://localhost:8080/works
+Content-Type: application/json
+
+{"idea":"退休邮递员收到未来来信，温暖反转的短篇小说。"}
+
+> {%
+    if (response.status === 201) client.global.set("i04WorkId", response.body.id);
+%}
+
+### 2 创建独立会话，201
+POST http://localhost:8080/works/{{i04WorkId}}/conversations
+
+> {%
+    if (response.status === 201) client.global.set("i04ConversationId", response.body.id);
+%}
+
+### 3 添加第 0 条作者消息，201；重试审阅时不要重复运行消息追加
+POST http://localhost:8080/works/{{i04WorkId}}/conversations/{{i04ConversationId}}/messages
+Content-Type: application/json
+
+{"content":"先修改第二幕，再给我看；让追查过程更压抑，但保留温暖结局。"}
+
+### 4 创建第 1 版待审大纲，201
+POST http://localhost:8080/works/{{i04WorkId}}/outlines
+Content-Type: application/json
+
+{"content":"第一幕：退休邮递员收到未来来信；第二幕：他轻松找到寄信人；第三幕：他选择挽救一段错过的亲情。","sourceMessageIndex":0}
+
+> {%
+    if (response.status === 201) client.global.set("i04OutlineVersion", response.body.version);
+%}
+
+### 5 审阅明确的消息和版本，200；预期先追问，会调用模型
+# 原样重复运行该请求会回放同一结果；同 ID 改负载会 409。
+POST http://localhost:8080/works/{{i04WorkId}}/conversations/{{i04ConversationId}}/outline-review
+Content-Type: application/json
+
+{"targetOutlineVersion":{{i04OutlineVersion}},"operationId":"i04-review-001","sourceMessageIndex":0}
+
+> {%
+    if (response.status === 200 && response.body.clarification) {
+        client.global.set("i04QuestionId", response.body.clarification.id);
+    }
+%}
+
+### 6 查询当前问题，200；不调用模型
+GET http://localhost:8080/works/{{i04WorkId}}/conversations/{{i04ConversationId}}/outline-clarifications/{{i04QuestionId}}
+
+### 7 阅读实际问题后作答，201；只追加一次，若问题不是该意思请修改本条文本
+POST http://localhost:8080/works/{{i04WorkId}}/conversations/{{i04ConversationId}}/messages
+Content-Type: application/json
+
+{"content":"先生成待审修订稿给我看，不要直接采用。"}
+
+### 8 回答关联问题，200；会调用模型，REVISE 时保存下面的完整稿
+# 第 7 步之后不要插入其它消息。只有下标确实为 1 时才使用这个值。
+# 成功后原样重试本请求，返回同一版本且不重复调用模型。
+POST http://localhost:8080/works/{{i04WorkId}}/conversations/{{i04ConversationId}}/outline-review
+Content-Type: application/json
+
+{
+  "targetOutlineVersion": {{i04OutlineVersion}},
+  "operationId": "i04-reply-001",
+  "sourceMessageIndex": 1,
+  "clarificationId": "{{i04QuestionId}}",
+  "revisedOutlineContent": "第一幕：退休邮递员收到未来来信；第二幕：线索接连中断，旧街拆迁让他怀疑已经来不及；第三幕：他在最后一封信里找到亲情的答案，保留温暖结局。"
+}
+
+### 9 查询历史，只有 REVISE 成功才增加一个待审版本
+GET http://localhost:8080/works/{{i04WorkId}}/outlines
+
+### 可选取消分支：只在问题仍 WAITING 时运行；回答提交成功后取消会 409
+# 不要按主路径自动顺序执行本请求。重复取消同一已取消问题可返回 200。
+POST http://localhost:8080/works/{{i04WorkId}}/conversations/{{i04ConversationId}}/outline-clarifications/{{i04QuestionId}}/cancel

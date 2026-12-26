@@ -1,0 +1,111 @@
+# L11a：逐项运行，全部请求均不调用模型。
+# 仅用于独立体验后端，沿用独立storage.snapshot-file；不要向正式数据实例批量执行。
+# 加载新代码需自行重启原体验后端；Work/Conversation仍在内存，重启后从第1项重建。
+# 第5、6项是人工测试夹具及明确采用命令，生产创作仍需先读完并满意才采用。
+@baseUrl = http://localhost:8080
+
+### 1 创建独立作品
+POST {{baseUrl}}/works
+Content-Type: application/json
+
+{"idea":"邮递员收到未来来信，追寻失散亲人，八千字悬疑短篇。"}
+
+> {%
+    client.test("创建作品", function () { client.assert(response.status === 201); });
+    if (response.status === 201) client.global.set("publicationL11Work", response.body.id);
+%}
+
+### 2 创建属于作品的会话
+POST {{baseUrl}}/works/{{publicationL11Work}}/conversations
+
+> {%
+    if (response.status === 201) client.global.set("publicationL11Conversation", response.body.id);
+%}
+
+### 3 未采用大纲：200 REQUIRE_OUTLINE
+GET {{baseUrl}}/works/{{publicationL11Work}}/conversations/{{publicationL11Conversation}}/publication-setup
+
+> {%
+    client.test("尚需采用大纲", function () { client.assert(response.body.stage === "REQUIRE_OUTLINE"); });
+%}
+
+### 4 测试夹具的作者来源消息，下标0，仅运行一次
+POST {{baseUrl}}/works/{{publicationL11Work}}/conversations/{{publicationL11Conversation}}/messages
+Content-Type: application/json
+
+{"content":"仅用于平台设置测试：大纲是邮递员发现未来来信、误会亲人离世、查明真相并温暖重逢。"}
+
+### 5 人工建立待审大纲，无模型调用
+POST {{baseUrl}}/works/{{publicationL11Work}}/outlines
+Content-Type: application/json
+
+{"content":"第一幕：退休邮递员发现未来来信，循线寻找亲人。第二幕：他误信亲人已经离世，在旧信封中找到新线索。第三幕：揭开寄信者身份，与亲人温暖重逢。","sourceMessageIndex":0}
+
+> {%
+    if (response.status === 201) client.global.set("publicationL11Outline", response.body.version);
+%}
+
+### 6 明确采用上述测试夹具；不能把创建待审稿当成已采用
+POST {{baseUrl}}/works/{{publicationL11Work}}/outlines/{{publicationL11Outline}}/accept
+
+### 7 查询：200 SELECT_PLATFORM，固定顺序通用／女频／男频
+# 记录这次看到的版本；重复请求回放使用这一组原始版本。
+GET {{baseUrl}}/works/{{publicationL11Work}}/conversations/{{publicationL11Conversation}}/publication-setup
+
+> {%
+    client.test("请选择配置", function () { client.assert(response.body.stage === "SELECT_PLATFORM"); });
+    if (response.status === 200) {
+        client.global.set("publicationL11ExpectedOutline", response.body.basis.acceptedOutlineVersion);
+        client.global.set("publicationL11ExpectedRequirements", response.body.basis.requirementVersion);
+        client.global.set("publicationL11ExpectedSelection", response.body.basis.selectionRevision);
+    }
+%}
+
+### 8 明确选择知乎女频：200 SELECTED，receipt.revision=1
+# 选项不伪造user消息。重复运行原请求会回放，不增加修订。
+POST {{baseUrl}}/works/{{publicationL11Work}}/conversations/{{publicationL11Conversation}}/publication-selections
+Content-Type: application/json
+
+{"operationId":"platform-first-001","expectedOutlineVersion":{{publicationL11ExpectedOutline}},"expectedRequirementVersion":{{publicationL11ExpectedRequirements}},"expectedSelectionRevision":{{publicationL11ExpectedSelection}},"input":{"type":"OPTION","profileId":"zhihu_yanxuan_female"}}
+
+### 9 查看原操作；响应丢失时先查它
+# 404仅说明当前进程无记录，不能证明没保存；先查第11项历史，不自动换ID。
+GET {{baseUrl}}/works/{{publicationL11Work}}/conversations/{{publicationL11Conversation}}/publication-selection-operations/platform-first-001
+
+### 10 查询准备状态：200 READY_FOR_CHAPTER_SETUP，尚未生成正文
+GET {{baseUrl}}/works/{{publicationL11Work}}/conversations/{{publicationL11Conversation}}/publication-setup
+
+> {%
+    client.test("平台与Skill已准备", function () { client.assert(response.body.stage === "READY_FOR_CHAPTER_SETUP"); });
+    if (response.status === 200) {
+        client.global.set("publicationL11SwitchOutline", response.body.basis.acceptedOutlineVersion);
+        client.global.set("publicationL11SwitchRequirements", response.body.basis.requirementVersion);
+        client.global.set("publicationL11SwitchSelection", response.body.basis.selectionRevision);
+    }
+%}
+
+### 11 查询平台历史：首次成功后应只有一条
+GET {{baseUrl}}/works/{{publicationL11Work}}/conversations/{{publicationL11Conversation}}/publication-selections
+
+### 可选12 明确切换男频：200 SELECTED，receipt.revision=2
+# 第10项依据发生变化时先重新查询。不能沿用女频请求的operationId。
+POST {{baseUrl}}/works/{{publicationL11Work}}/conversations/{{publicationL11Conversation}}/publication-selections
+Content-Type: application/json
+
+{"operationId":"platform-switch-001","expectedOutlineVersion":{{publicationL11SwitchOutline}},"expectedRequirementVersion":{{publicationL11SwitchRequirements}},"expectedSelectionRevision":{{publicationL11SwitchSelection}},"input":{"type":"OPTION","profileId":"zhihu_yanxuan_male"}}
+
+### 可选13 切换后回放旧操作，仍返回女频第1次回执，而非当前男频
+GET {{baseUrl}}/works/{{publicationL11Work}}/conversations/{{publicationL11Conversation}}/publication-selection-operations/platform-first-001
+
+### 可选14 作品级准备查询与会话级结果对应
+GET {{baseUrl}}/works/{{publicationL11Work}}/publication-setup
+
+### 可选15 同ID改负载：409 OPERATION_MISMATCH，不修改设置
+POST {{baseUrl}}/works/{{publicationL11Work}}/conversations/{{publicationL11Conversation}}/publication-selections
+Content-Type: application/json
+
+{"operationId":"platform-first-001","expectedOutlineVersion":{{publicationL11ExpectedOutline}},"expectedRequirementVersion":{{publicationL11ExpectedRequirements}},"expectedSelectionRevision":{{publicationL11ExpectedSelection}},"input":{"type":"OPTION","profileId":"zhihu_yanxuan_male"}}
+
+# 当前已完成L11b MESSAGE及L11c导航／页面／输入预览。
+# 自然语言见publication-language.http；独立页面和完整预览体验见publication-context.http。
+# Skill提供创作方法，不授予工具、保存或采用权限。

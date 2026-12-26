@@ -1,0 +1,73 @@
+# 首稿前的语义推进：讨论／补问／确认要求变更／生成待审大纲。
+# 重启后端，使用独立storage.snapshot-file。新入口不依赖旧大纲审阅V2开关。
+# 本轮开发未运行这些真实请求。每次新操作可能产生模型费用：
+# 讨论／追问通常1次调用；生成通常2次（判断＋首稿），不自动重试。
+# 请逐条执行，不批量运行；author消息接口不要重复执行。
+
+### 1 创建作品
+POST http://localhost:8080/works
+Content-Type: application/json
+
+{"idea":"一个人收到了来自未来的信。"}
+
+> {%
+    if (response.status === 201) client.global.set("creativeWorkId", response.body.id);
+%}
+
+### 2 创建会话
+POST http://localhost:8080/works/{{creativeWorkId}}/conversations
+
+> {%
+    if (response.status === 201) client.global.set("creativeConversationId", response.body.id);
+%}
+
+### 3 作者先提出讨论，下标0
+POST http://localhost:8080/works/{{creativeWorkId}}/conversations/{{creativeConversationId}}/messages
+Content-Type: application/json
+
+{"content":"我只有来自未来的信这个灵感，想先和你聊聊可能的故事方向，先不要生成大纲。"}
+
+### 4 推进这一轮：期望DISCUSS或ASK_DETAILS，只追加一条回复
+# 查看decision.action、decision.reason和assistantMessage。
+# 若返回意外动作或错误，先停下，不照预设下标继续。
+POST http://localhost:8080/works/{{creativeWorkId}}/conversations/{{creativeConversationId}}/creative-turns
+Content-Type: application/json
+
+{"operationId":"creative-discuss-001","sourceMessageIndex":0}
+
+### 5 补充方向并授权补全，其余细节不再要求问完；下标2
+# 第4项成功追加assistant消息，下标1；本条作者消息因此是2。
+POST http://localhost:8080/works/{{creativeWorkId}}/conversations/{{creativeConversationId}}/messages
+Content-Type: application/json
+
+{"content":"主角是一位退休邮递员，他根据来信寻找失散的亲人。我想要悬疑但温暖的故事，最后团圆。其他细节你来定，先给我一版大纲，只供审阅，不要直接采用。"}
+
+### 6 语义判断后接首稿生成，不另问一次是否生成
+# 期望GENERATE_OUTLINE，outline.status=PENDING_REVIEW，assistantMessage为空。
+# 同ID原样重复，复用原结果；生成期间依据变化返回409，不自动换用新要求。
+POST http://localhost:8080/works/{{creativeWorkId}}/conversations/{{creativeConversationId}}/creative-turns
+Content-Type: application/json
+
+{"operationId":"creative-first-outline-001","sourceMessageIndex":2}
+
+> {%
+    if (response.status === 200 && response.body.outline) {
+        client.global.set("creativeOutlineVersion", response.body.outline.version);
+    }
+%}
+
+### 7 查询大纲历史，仍为待审，没有自动采用
+GET http://localhost:8080/works/{{creativeWorkId}}/outlines
+
+### 8 查询消息，生成首稿没有额外追加assistant消息
+GET http://localhost:8080/works/{{creativeWorkId}}/conversations/{{creativeConversationId}}/messages
+
+# 如果第6项仍返回追问，请查看问题和reason，记录实际结果，不把样例预期当成真实模型成绩。
+# 已有大纲后，请用outline-review和正在看的版本号继续解释、修订、采用，
+# 不再使用creative-turns；示例见outline-revision-generation.http。
+# ASK_REQUIREMENT_CHANGE返回requirementQuestion及具体替换，不自动写要求。
+# 回答需携questionId走requirement-change-answers，见requirement-change-confirmation.http。
+# 确认后先保存新要求，再判断生成/继续问；后续失败不回滚确认。
+# 返回的reason/evidence是模型建议和来源，不证明语义正确。
+# 502：没有生成产物或追加回复；同ID记住失败，新ID才明确重试。
+# 会话、操作登记仍在内存；不承诺重启恢复。

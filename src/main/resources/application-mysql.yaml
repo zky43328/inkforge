@@ -1,0 +1,24 @@
+spring:
+  autoconfigure:
+    exclude: []
+  datasource:
+    url: ${SHINIAN_DB_URL}
+    username: ${SHINIAN_DB_USER}
+    password: ${SHINIAN_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 8
+      minimum-idle: 1
+      connection-timeout: 10000
+  flyway:
+    locations: classpath:db/mysql
+    clean-disabled: true
+mybatis:
+  mapper-locations: classpath*:mappers/**/*.xml
+  configuration:
+    local-cache-scope: STATEMENT
+    cache-enabled: false
+storage:
+  # Old Story/candidate exercises stay separate from both MySQL works and real legacy files.
+  snapshot-file: ${SHINIAN_EXERCISE_SNAPSHOT:data/mysql-exercises/writing-snapshot.json}
+  stories-file: data/mysql-exercises/stories.json
+  candidates-file: data/mysql-exercises/candidates.json

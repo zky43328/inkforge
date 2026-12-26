@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>拾念 · 选择创作平台</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.65 system-ui, sans-serif; color: #263b36; background: #f5f3ed; }
+    * { box-sizing: border-box; }
+    body { margin: 0; } main { max-width: 920px; padding: 40px 24px 72px; margin: auto; }
+    .eyebrow { letter-spacing: .18em; color: #687c70; font-size: .85rem; }
+    h1 { margin: 8px 0 12px; font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.25; }
+    h2 { margin-top: 0; font-size: 1.15rem; } p { margin: 8px 0; }
+    .intro, .hint { color: #60736b; } .hint { font-size: .9rem; }
+    section { margin: 24px 0; padding: 24px; background: #fffef9; border: 1px solid #dadfd2; border-radius: 14px; }
+    .status { font-weight: 650; color: #275f4d; } .basis { display: flex; gap: 8px 24px; flex-wrap: wrap; }
+    .options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; }
+    button { font: inherit; cursor: pointer; padding: 10px 18px; border: 1px solid #91a696; border-radius: 8px; color: #224d3f; background: #f2f6ec; }
+    button:hover:enabled { background: #e3eedb; } button:disabled { opacity: .5; cursor: default; }
+    button:focus-visible, textarea:focus-visible { outline: 3px solid #85ab8c; outline-offset: 3px; }
+    .option { text-align: left; background: #fffef9; padding: 18px; }
+    .option strong, .option span { display: block; } .option span { font-size: .87rem; color: #687c70; margin-top: 8px; }
+    .option[aria-pressed="true"] { border: 2px solid #477a58; padding: 17px; background: #eef4e7; }
+    label { display: block; margin: 18px 0 8px; } textarea { display: block; resize: vertical; width: 100%; min-height: 100px; padding: 12px; border-radius: 8px; border: 1px solid #b8c5b7; font: inherit; background: #fff; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; } .primary { background: #2d624c; color: #fff; }
+    .primary:hover:enabled { background: #224e3c; } #feedback { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #preview { margin-top: 16px; padding: 16px; background: #f2f6ec; white-space: pre-wrap; }
+    [hidden] { display: none !important; } footer { color: #718071; font-size: .88rem; }
+    @media (max-width: 650px) { main { padding: 28px 16px; } section { padding: 18px; } .options { grid-template-columns: 1fr; } }
+  </style>
+  <script>
+    // Report a missing script even when the application itself cannot start.
+    function publicationScriptUnavailable() {
+      const show = () => {
+        document.getElementById('status').textContent = '页面脚本未能加载，请通过后端链接重新打开。';
+        document.getElementById('connection-help').hidden = false;
+        document.querySelectorAll('button, textarea').forEach(control => { control.disabled = true; });
+        document.body.dataset.ready = 'true';
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, {once: true});
+      else show();
+    }
+  </script>
+  <script src="./publication-setup.js" defer onerror="publicationScriptUnavailable()"></script>
+</head>
+<body>
+<main>
+  <p><a id="back-studio" href="./studio.html">← 返回创作工作台</a></p>
+  <div class="eyebrow">拾念 · 创作准备</div>
+  <h1>为这部作品选择平台</h1>
+  <p class="intro">大纲采用后，选择一套写作规范。你可以直接点选，也可以用自己的话告诉助手。</p>
+  <section aria-label="当前创作状态">
+    <p id="status" class="status" role="status">正在读取创作状态…</p>
+    <p id="connection-help" class="hint" hidden>
+      请打开运行中的创作工作台，默认地址是 http://localhost:8080/，直接在网页里创建或选择作品。
+      如果已经通过后端访问，请确认新静态资源已构建，再按 Ctrl+F5 刷新。
+    </p>
+    <p><a id="open-backend" hidden>通过默认后端打开这部作品</a></p>
+    <noscript><p>页面需要启用JavaScript，并通过后端链接打开后使用。</p></noscript>
+    <div class="basis"><p id="outline-basis"></p><p id="pending-outline"></p></div>
+    <p id="selected"></p>
+    <button id="refresh" type="button">刷新当前状态</button>
+  </section>
+  <section aria-labelledby="platform-heading">
+    <h2 id="platform-heading">知乎盐选</h2>
+    <p id="question">请选择适合这次创作的配置。</p>
+    <div id="options" class="options"></div>
+    <form id="choice-form">
+      <label for="choice-text">或者，告诉助手你的选择</label>
+      <textarea id="choice-text" maxlength="4000" placeholder="例如：知乎女频，就按这个配置准备。" disabled></textarea>
+      <p class="hint">尚未决定时可以说明。不明确的回答会继续追问。自然对话会调用模型；直接点选无需调用。</p>
+      <div class="actions"><button id="send-choice" class="primary" type="submit" disabled>发送选择</button></div>
+    </form>
+    <p id="feedback" role="status" aria-live="polite"></p>
+    <div class="actions">
+      <button id="recover" type="button" hidden>核对上次选择结果</button>
+      <button id="resend" type="button" hidden>使用原请求再次核对</button>
+    </div>
+    <p class="hint">对话说明显示在本页；本阶段不会把助手的选择说明追加为会话消息。</p>
+  </section>
+  <section aria-labelledby="prepare-heading">
+    <h2 id="prepare-heading">进入正文前</h2>
+    <p>平台选择保留在作品中。切换配置影响后续创作；若规则更新，需要再次确认。</p>
+    <button id="prepare" class="primary" type="button" disabled>检查正文准备状态</button>
+    <div id="preview" role="status" hidden></div>
+    <p class="hint">当前步骤只准备输入。下一阶段才会选择生成模式、创作章节并等待你的审阅。</p>
+  </section>
+  <footer>可以随时返回工作台继续审阅大纲，或在这里调整平台配置。</footer>
+</main>
+</body>
+</html>

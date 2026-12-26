@@ -1,0 +1,93 @@
+# L10：每项单独运行，不批量执行。第5项／可选第10项各最多调用模型3次。
+# 加载新代码请自行重启原体验服务，沿用原独立storage.snapshot-file配置。
+# Work/Conversation仍在内存，重启后从第1项重建，不混用旧ID。
+# 助手开发时未执行这些真实请求。
+@baseUrl = http://localhost:8080
+
+### 1 创建独立作品
+POST {{baseUrl}}/works
+Content-Type: application/json
+
+{"idea":"退休邮递员收到未来的信件，在八千字悬疑短篇里寻找失散亲人。"}
+
+> {%
+    if (response.status === 201) client.global.set("proposalL10Work", response.body.id);
+%}
+
+### 2 创建属于该作品的会话
+POST {{baseUrl}}/works/{{proposalL10Work}}/conversations
+
+> {%
+    if (response.status === 201) client.global.set("proposalL10Conversation", response.body.id);
+%}
+
+### 3 作者明确提出生成命令，下标0，只运行一次
+POST {{baseUrl}}/works/{{proposalL10Work}}/conversations/{{proposalL10Conversation}}/messages
+Content-Type: application/json
+
+{"content":"主角是退休邮递员，要有逐层揭开的悬疑，最后与失散亲人重逢、温暖团圆。目标约八千字，其余细节你来定。请生成一份完整大纲，先给我审阅，不要直接采用。"}
+
+### 4 确认作者明确的结局要求；不追加消息
+PUT {{baseUrl}}/works/{{proposalL10Work}}/requirements/ending
+Content-Type: application/json
+
+{"value":"温暖团圆，与失散亲人重逢","sourceConversationId":"{{proposalL10Conversation}}","sourceMessageIndex":0}
+
+### 5 首稿（真实调用模型）：200 SUBMITTED，receipt.proposalVersion=1
+# targetOutlineVersion必须显式null。原样再次运行会回放，不再生成或保存。
+POST {{baseUrl}}/works/{{proposalL10Work}}/conversations/{{proposalL10Conversation}}/outline-proposals
+Content-Type: application/json
+
+{"operationId":"proposal-first-001","sourceMessageIndex":0,"targetOutlineVersion":null}
+
+> {%
+    if (response.status === 200 && response.body.outcome === "SUBMITTED") {
+        client.global.set("proposalL10Version", response.body.receipt.proposalVersion);
+    }
+%}
+
+### 6 查询结果；无模型调用；原请求响应丢失时先运行它
+# 生成中查询为200 RUNNING，重复POST为409 OPERATION_IN_PROGRESS。
+# 已完成失败的查询返回原错误HTTP状态，看outcome及error.code。
+# 404不能证明没保存过，重启后请先核查大纲历史，不自动换ID生成。
+GET {{baseUrl}}/works/{{proposalL10Work}}/conversations/{{proposalL10Conversation}}/outline-proposal-operations/proposal-first-001
+
+### 7 阅读完整待审大纲及历史
+GET {{baseUrl}}/works/{{proposalL10Work}}/outlines
+
+### 8 验证没有自动采用：首稿后应404“当前没有正式大纲”
+GET {{baseUrl}}/works/{{proposalL10Work}}/outlines/current
+
+### 可选9 看完首稿后提出修改，下标1，只运行一次
+# 第5项未成功时停下；有要求冲突时仍走已有讨论／确认流程。
+POST {{baseUrl}}/works/{{proposalL10Work}}/conversations/{{proposalL10Conversation}}/messages
+Content-Type: application/json
+
+{"content":"请加强中段冲突，让主角一度误信亲人已经离世，但保留温暖团圆的结局。请给我完整修订大纲供审阅，不要直接采用。"}
+
+### 可选10 修订（真实调用模型）；携带你刚看过的目标版本
+POST {{baseUrl}}/works/{{proposalL10Work}}/conversations/{{proposalL10Conversation}}/outline-proposals
+Content-Type: application/json
+
+{"operationId":"proposal-revise-001","sourceMessageIndex":1,"targetOutlineVersion":{{proposalL10Version}}}
+
+> {%
+    if (response.status === 200 && response.body.outcome === "SUBMITTED") {
+        client.global.set("proposalL10RevisedVersion", response.body.receipt.proposalVersion);
+    }
+%}
+
+### 可选11 阅读修订稿；第1版仍保留，第2版待审
+GET {{baseUrl}}/works/{{proposalL10Work}}/outlines
+
+### 可选12 仅当你已经读完并满意，才主动运行原有采用命令
+# 这一步不是Agent自动执行，提交工具没有采用权限。
+POST {{baseUrl}}/works/{{proposalL10Work}}/outlines/{{proposalL10RevisedVersion}}/accept
+
+### 可选13 查看正式大纲
+GET {{baseUrl}}/works/{{proposalL10Work}}/outlines/current
+
+# FAILED且receipt=null：原ID仅回放失败。仅在同进程确认未提交、来源仍为
+# 最后作者消息且依据未变时，才用新operationId重试。
+# 同一来源已有成功提案时换ID仍复用；想再改需新作者消息与明确目标版本。
+# 独立入口不依赖outline-intent开关，尚未接管creative-turns／outline-review。

@@ -1,0 +1,17 @@
+{
+  "version": "outline-routing-dataset-manifest-i06-1",
+  "labelStatus": "AI_DRAFT",
+  "independentHoldoutEstablished": false,
+  "files": {
+    "dev.json": {
+      "sha256": "92f20e88673cdc02c8baf787745477045cf12e0753547d3ce37f4ee1cb5fd59c",
+      "cases": 60,
+      "groups": 30
+    },
+    "holdout.json": {
+      "sha256": "5fcd29a4f42a58a0ad3f24a1741338d78094d5ecab0b4d5a6ba781a768b3ae69",
+      "cases": 30,
+      "groups": 15
+    }
+  }
+}

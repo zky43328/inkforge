@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light"><title>拾念 · 对话创作</title>
+  <link rel="stylesheet" href="./studio.css?v=model-presets-1">
+  <script>
+    function studioScriptUnavailable() {
+      const show=()=>{
+        document.getElementById('notice').textContent='页面脚本未能加载。请使用新代码启动后端，再刷新页面。';
+        document.getElementById('connection-help').hidden=false;
+        document.querySelectorAll('button,textarea,select').forEach(el=>el.disabled=true);
+        document.body.dataset.ready='true';
+      };
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show,{once:true});else show();
+    }
+  </script>
+  <script src="./studio.js?v=dialogue-return-1" defer onerror="studioScriptUnavailable()"></script>
+  <script src="./studio-models.js?v=model-presets-1" defer></script>
+</head>
+<body>
+<div class="app-shell">
+  <aside id="sidebar" class="sidebar" aria-label="创作历史">
+    <a class="brand" href="./studio.html"><span class="brand-icon">拾</span><strong>拾念</strong><span class="brand-sub">写作助手</span></a>
+    <button id="new-story" class="new-story" type="button"><span aria-hidden="true">＋</span> 新的创作</button>
+    <div class="list-heading"><span>我的故事</span><button id="refresh-works" class="icon-button" title="刷新作品列表" aria-label="刷新作品列表" type="button">↻</button></div>
+    <nav id="works" class="work-list" aria-label="作品列表"></nav>
+    <div id="conversation-section" class="conversation-section" hidden>
+      <div class="list-heading"><span>当前作品的对话</span><button id="new-conversation" class="icon-button" aria-label="新建当前作品的对话" title="新建对话" type="button">＋</button></div>
+      <nav id="conversations" aria-label="会话列表"></nav>
+    </div>
+    <div class="sidebar-footer"><span class="avatar">念</span><div>你的创作空间<small>从一个念头开始</small></div></div>
+  </aside>
+  <main class="chat-panel">
+    <header class="chat-header">
+      <button id="toggle-sidebar" class="icon-button" type="button" aria-label="展开或收起创作历史" aria-expanded="true">☰</button>
+      <h1 id="work-title">新的创作</h1><span id="stage" class="stage">灵感讨论</span>
+      <select id="model-quick-select" class="model-quick-select" aria-label="切换当前模型" disabled><option>读取模型…</option></select>
+      <button id="model-settings" class="model-settings" type="button" aria-label="模型设置">模型设置</button>
+      <button id="toggle-document" class="icon-button document-toggle" type="button" aria-label="展开或收起文稿" aria-expanded="true">▤</button>
+    </header>
+    <p id="model-switch-status" class="model-switch-status" role="status" aria-live="polite" hidden></p>
+    <div id="notice" class="notice" role="status" aria-live="polite"></div>
+    <p id="connection-help" class="connection-help" hidden>请启动 Java 后端，然后打开 <a href="http://localhost:8080/">http://localhost:8080/</a>。</p>
+    <noscript><p class="connection-help">请启用 JavaScript 后刷新页面。</p></noscript>
+    <div id="message-scroll" class="message-scroll">
+      <section id="welcome" class="welcome"><span class="welcome-symbol" aria-hidden="true">✳</span><h2>一个念头，就是故事的开始。</h2><p>告诉我你的灵感、某个设定，或一个模糊的画面。<br>我们一起聊清楚，再慢慢写成你想要的故事。</p></section>
+      <div id="messages" class="messages" role="log" aria-label="创作对话"></div>
+      <div id="thinking" class="thinking" role="status" hidden><span class="assistant-avatar">拾</span><span class="thinking-dots"><i></i><i></i><i></i></span><span>拾念正在思考…</span></div>
+    </div>
+    <div class="compose-area">
+      <div id="recovery" class="recovery" hidden><span id="recovery-text">上次发送的结果尚待核对。</span><button id="recover-operation" type="button">核对发送结果</button></div>
+      <div id="continuation" class="recovery" hidden><span>新要求已保存，后续步骤未完成。</span><button id="retry-continuation" type="button">重试后续步骤</button></div>
+      <form id="message-form" class="composer">
+        <label class="sr-only" for="message">告诉拾念你的想法</label>
+        <textarea id="message" maxlength="2000" rows="2" placeholder="把你的灵感告诉拾念…" required></textarea>
+        <div class="composer-bottom"><span id="composer-hint">讨论、修改、采用，都可以直接说。</span><button id="send-message" type="submit" aria-label="发送消息" title="发送消息">↑</button></div>
+      </form>
+      <p class="compose-footnote">Enter 发送 · Shift + Enter 换行<span>文稿由你审阅后采用</span></p>
+    </div>
+  </main>
+  <aside id="document-panel" class="document-panel" aria-label="文稿预览">
+    <header class="document-header"><div class="document-tabs" role="tablist" aria-label="文稿类型"><button id="outline-tab" class="document-tab active" role="tab" aria-selected="true" type="button">▧ 大纲</button><button id="chapter-tab" class="document-tab" role="tab" aria-selected="false" type="button">▧ 正文</button><button id="manuscript-tab" class="document-tab" role="tab" aria-selected="false" type="button" hidden>全文</button></div><button id="refresh-context" class="icon-button" type="button" title="刷新对话与文稿" aria-label="刷新对话与文稿">↻</button></header>
+    <div class="document-toolbar"><span id="document-name">故事大纲</span><label class="sr-only" for="outline-version">查看大纲版本</label><select id="outline-version" aria-label="查看大纲版本" disabled><option value="">暂无版本</option></select></div>
+    <section id="outline-view" class="document-view" role="tabpanel" aria-labelledby="outline-tab"><div id="document-empty" class="document-empty"><span aria-hidden="true">▤</span><h2>故事在这里成形</h2><p>聊清楚想法后，大纲会出现在这里。<br>修改意见和采用确认，直接在对话里告诉我。</p></div><details id="plot-progress" class="plot-panel" hidden>
+        <summary id="plot-summary"></summary>
+        <p id="plot-note"></p><ol id="plot-list"></ol>
+      </details><article id="outline-content" class="manuscript" hidden></article></section>
+    <section id="chapter-view" class="document-view" role="tabpanel" aria-labelledby="chapter-tab" hidden>
+      <div class="chapter-toolbar"><label for="chapter-id">章节</label><select id="chapter-id" aria-label="查看章节" disabled></select><label for="chapter-version">版本</label><select id="chapter-version" aria-label="查看章节版本" disabled></select></div>
+      <p id="chapter-status" class="chapter-status" role="status"></p>
+      <div id="chapter-empty" class="document-empty"><span aria-hidden="true">▤</span><h2>等待故事落笔</h2><p>采用大纲并选好平台后，直接告诉我“开始写第一章”。<br>修改、采用、恢复历史和续写下一章，也在对话里提出。</p></div>
+      <details id="chapter-checks" class="plot-panel" hidden>
+        <summary id="check-summary"></summary><ul id="check-list"></ul>
+      </details>
+      <article id="chapter-content" class="manuscript" hidden></article>
+    </section>
+    <section id="manuscript-view" class="document-view" role="tabpanel" aria-labelledby="manuscript-tab" hidden>
+      <div class="chapter-toolbar manuscript-tools">
+        <span id="manuscript-status" role="status"></span>
+        <button id="export-md" type="button">下载 Markdown</button>
+        <button id="export-txt" type="button">下载 TXT</button>
+      </div>
+      <p id="manuscript-warning" class="chapter-status"></p>
+      <article id="manuscript-content" class="manuscript"></article>
+    </section>
+    <footer class="document-footer"><span id="outline-status">尚未生成大纲</span><span id="platform-status"></span></footer>
+  </aside>
+</div>
+<dialog id="model-dialog" class="model-dialog" aria-labelledby="model-dialog-title">
+  <form id="model-form">
+    <h2 id="model-dialog-title">模型设置</h2>
+    <p>支持 Chat Completions 兼容接口。切换后下一次请求生效，正在处理的一轮保持原模型。</p>
+    <label for="model-preset">已保存的配置</label><select id="model-preset" aria-label="编辑模型配置"></select>
+    <div class="model-preset-actions"><button id="model-new" type="button">新增配置</button><button id="model-use" type="button">切换到此模型</button><button id="model-delete" type="button">删除配置</button></div>
+    <label for="model-label">配置名称</label><input id="model-label" maxlength="80" required placeholder="例如：中转站 Gemini">
+    <label for="model-endpoint">完整 API 地址</label><input id="model-endpoint" type="url" required placeholder="https://你的服务地址/v1/chat/completions" autocomplete="off">
+    <label for="model-id">模型名称</label><input id="model-id" maxlength="200" required placeholder="填写服务商提供的准确模型 ID" autocomplete="off">
+    <label for="model-key">API Key</label><input id="model-key" type="password" maxlength="8192" autocomplete="off">
+    <details><summary>协议与能力设置</summary>
+      <label for="model-key-env">或使用后端环境变量</label><input id="model-key-env" maxlength="128" placeholder="例如 LLM_API_KEY；也可留空" autocomplete="off">
+      <label for="model-timeout">请求超时（毫秒）</label><input id="model-timeout" type="number" min="100" max="300000" required>
+      <label for="model-json">JSON 输出</label><select id="model-json"><option value="JSON_OBJECT">接口支持 JSON Object 模式</option><option value="PROMPT_ONLY">仅用提示词约束（后端仍校验）</option></select>
+      <label for="model-thinking">厂商 thinking 参数</label><select id="model-thinking"><option value="OMIT">不发送（通用兼容接口）</option><option value="DISABLED">DeepSeek：thinking.type=disabled</option><option value="ENABLE_THINKING_FALSE">Qwen：enable_thinking=false</option></select>
+      <label for="model-token">输出长度参数</label><select id="model-token"><option value="MAX_TOKENS">max_tokens</option><option value="MAX_COMPLETION_TOKENS">max_completion_tokens</option></select>
+      <label class="model-checkbox"><input id="model-tools" type="checkbox"> 接口支持工具调用</label>
+    </details>
+    <p class="model-memory-note">配置和当前选择保存在本机，重启后保留；临时填写的密钥仅在后端内存中保存，重启后需重新输入。可用环境变量持续提供密钥。更换地址不会沿用旧地址的临时密钥。</p>
+    <p id="model-error" role="status" aria-live="polite"></p>
+    <div class="model-actions"><button id="model-cancel" type="button">取消</button><button id="model-apply" type="submit">保存配置</button></div>
+  </form>
+</dialog>
+</body>
+</html>

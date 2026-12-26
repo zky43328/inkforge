@@ -1,0 +1,113 @@
+# 体验：确认冲突的新要求，再决定继续问还是生成待审大纲。
+# 重启后端并沿用独立的storage.snapshot-file，避免写入正式小说数据。
+# 本轮没有运行真实请求。本文件每次新操作会产生API费用：
+# 提问通常1次；确认并继续问通常2次；确认并生成通常3次，无自动重试。
+# 逐条执行；如果实际回复不符合预期，停下查看，不照固定下标继续。
+
+### 1 创建作品
+POST http://localhost:8080/works
+Content-Type: application/json
+
+{"idea":"退休邮递员收到未来的信，寻找失散的亲人。"}
+
+> {%
+    if (response.status === 201) client.global.set("changeWorkId", response.body.id);
+%}
+
+### 2 创建会话
+POST http://localhost:8080/works/{{changeWorkId}}/conversations
+
+> {%
+    if (response.status === 201) client.global.set("changeConversationId", response.body.id);
+%}
+
+### 3 作者最初要求，下标0
+POST http://localhost:8080/works/{{changeWorkId}}/conversations/{{changeConversationId}}/messages
+Content-Type: application/json
+
+{"content":"主角是退休邮递员，根据未来来信寻找失散的亲人。我希望结局温暖团圆。"}
+
+### 4 先显式建立一项旧要求，用来体验后续口头确认替换；无模型调用
+PUT http://localhost:8080/works/{{changeWorkId}}/requirements/ending
+Content-Type: application/json
+
+{"value":"温暖团圆","sourceConversationId":"{{changeConversationId}}","sourceMessageIndex":0}
+
+### 5 作者提出新结局，下标1；还没有确认替换
+POST http://localhost:8080/works/{{changeWorkId}}/conversations/{{changeConversationId}}/messages
+Content-Type: application/json
+
+{"content":"我现在想把温暖团圆的结局改成悲剧，亲人最终没有重逢，但保留寻找亲人的主线。"}
+
+### 6 期望ASK_REQUIREMENT_CHANGE，显示具体旧值→新值，并返回requirementQuestion.id
+# 若不是预期动作，先停下记录；第8项必须使用第6项实际返回的有效提问ID。
+POST http://localhost:8080/works/{{changeWorkId}}/conversations/{{changeConversationId}}/creative-turns
+Content-Type: application/json
+
+{"operationId":"change-proposal-001","sourceMessageIndex":1}
+
+> {%
+    if (response.status === 200 && response.body.requirementQuestion) {
+        client.global.set("requirementQuestionId", response.body.requirementQuestion.id);
+    } else {
+        client.global.clear("requirementQuestionId");
+    }
+%}
+
+### 7 回答具体提议，下标3；第6项已追加assistant消息，下标2
+POST http://localhost:8080/works/{{changeWorkId}}/conversations/{{changeConversationId}}/messages
+Content-Type: application/json
+
+{"content":"是，就按刚才列出的新要求改成悲剧。其他细节你来定，先给我一版大纲供审阅，不要直接采用。"}
+
+### 8 解释回答→原子保存要求→用新快照继续判断→待审大纲或继续问
+# 对本条作者消息只调用这个确认入口，不再同时调用creative-turns或旧replies。
+# 检查outcome、confirmedRequirements、nextTurn，不要仅凭HTTP200认为大纲已完成。
+POST http://localhost:8080/works/{{changeWorkId}}/conversations/{{changeConversationId}}/requirement-change-answers
+Content-Type: application/json
+
+{
+  "operationId": "change-answer-002",
+  "questionId": "{{requirementQuestionId}}",
+  "sourceMessageIndex": 3
+}
+
+### 9 查询实际生效要求
+GET http://localhost:8080/works/{{changeWorkId}}/requirements
+
+### 10 查询大纲历史：生成也只待审，不自动采用
+GET http://localhost:8080/works/{{changeWorkId}}/outlines
+
+### 11 查询完整消息
+GET http://localhost:8080/works/{{changeWorkId}}/conversations/{{changeConversationId}}/messages
+
+# outcome：
+# CONFIRMED：已保存要求；nextTurn可能是讨论/追问/待审大纲，不保证一定生成。
+# DECLINED：拒绝整组提议，旧要求保留，提问关闭。
+# CLARIFY：回答有歧义或仅同意部分，旧要求保留，继续澄清原提议；
+#   读取实际消息列表，追加新回答，再携原questionId、新下标及新operationId调用本入口。
+# CONFIRMED_CONTINUATION_FAILED：要求已保存，后续失败。原ID只回放；
+#   依据没变时原样保留questionId/sourceMessageIndex，换operationId重试，只重跑后续。
+# 409：提问/要求/会话/大纲依据变化或正在执行，不能自动换最新版本执行。
+# 502（确认前）：要求未保存；同ID回放错误，新ID才明确重试。
+# 提问绑定作品、会话、要求版本、具体替换和消息位置；
+# 不提供有效questionId，不能凭一句“是”修改要求。
+# 当前只支持已有要求的1至8项整组替换，不自动新增、删除或部分采用。
+# 要求、消息、提问及操作登记仍在内存，不承诺重启恢复。
+#
+# 续办失败的诊断字段：continuationError.stage / causeCode / detail。
+# CREATIVE_DECISION=判断下一步；OUTLINE_GENERATION=生成大纲；CONTINUATION=其他续办错误。
+# 新版本需重启体验后端生效；重启会清空内存中的作品、消息及提问。
+# 重启后从第1项逐条重建，使用第6项新返回的questionId，不再使用旧ID。
+# 本文件questionId保留变量引用，让第6项的响应脚本自动更新。
+# 再次失败时先保留完整continuationError；不要只换operationId反复盲重试。
+# 确认成功后，后端将confirmedRequirementChange随冻结快照传给后续判断和生成；
+# 这是已完成的保存记录，旧值是历史，不是待确认提议。重试不会再次增加要求版本。
+# causeCode现可区分REQUIREMENT_OLD_VALUE_MISMATCH（旧值不符）、
+# REQUIREMENT_KEYS_ACTION_MISMATCH（动作与变更列表不符）、
+# REQUIREMENT_CHANGE_QUOTE_MISMATCH（变更引文不在当前作者消息）等字段规则。
+# 原始真实失败仅定位到INVALID_REQUIREMENT_CHANGE，未保留原模型JSON，不能倒推具体字段。
+# 后续真实体验已进入OUTLINE_GENERATION，但finish_reason=length，大纲被截断。
+# 现由deepseek.outline-max-output-tokens单独配置首稿/完整修订稿预算，默认8192；
+# 判断/确认仍沿用1024。上限不是固定消耗，也不对应相同数量的汉字。
+# 截断仍拒绝保存，不自动重试。配置和代码生效需重启；之后从第1项重建内存身份。

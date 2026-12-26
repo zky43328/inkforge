@@ -1,0 +1,154 @@
+# 候选审阅 HTTP 回归流程
+# 先启动 Spring Boot，再按顺序执行每一段请求。
+
+### 1. 创建作品：预期 201
+POST http://localhost:8080/stories
+Content-Type: application/json
+
+{
+  "title": "候选 HTTP 回归作品",
+  "content": "初始正文"
+}
+
+> {%
+    if (response.status === 201) {
+        client.global.set("candidateStoryId", response.body.id);
+    }
+%}
+
+### 2. 创建并接受候选：预期分别为 201、200
+POST http://localhost:8080/stories/{{candidateStoryId}}/candidates
+Content-Type: application/json
+
+{
+  "title": "接受后的标题",
+  "content": "接受后的正文"
+}
+
+> {%
+    if (response.status === 201) {
+        client.global.set("acceptedCandidateId", response.body.id);
+    }
+%}
+
+###
+POST http://localhost:8080/candidates/{{acceptedCandidateId}}/accept
+
+### 3. 创建并拒绝候选：预期分别为 201、200
+POST http://localhost:8080/stories/{{candidateStoryId}}/candidates
+Content-Type: application/json
+
+{
+  "title": "拒绝标题",
+  "content": "拒绝正文"
+}
+
+> {%
+    if (response.status === 201) {
+        client.global.set("rejectedCandidateId", response.body.id);
+    }
+%}
+
+###
+POST http://localhost:8080/candidates/{{rejectedCandidateId}}/reject
+
+### 4. 创建旧候选，作者更新正式稿，再接受旧候选：最后预期 409
+POST http://localhost:8080/stories/{{candidateStoryId}}/candidates
+Content-Type: application/json
+
+{
+  "title": "旧候选标题",
+  "content": "旧候选正文"
+}
+
+> {%
+    if (response.status === 201) {
+        client.global.set("staleCandidateId", response.body.id);
+    }
+%}
+
+### 作者更新正式稿：预期 200
+PUT http://localhost:8080/stories/{{candidateStoryId}}
+Content-Type: application/json
+
+{
+  "title": "作者更新标题",
+  "content": "作者更新正文"
+}
+
+### 旧候选不能覆盖作者新稿：预期 409
+POST http://localhost:8080/candidates/{{staleCandidateId}}/accept
+
+### 5. 创建合并来源候选：预期 201
+POST http://localhost:8080/stories/{{candidateStoryId}}/candidates
+Content-Type: application/json
+
+{
+  "title": "待合并标题",
+  "content": "待合并正文"
+}
+
+> {%
+    if (response.status === 201) {
+        client.global.set("mergeSourceCandidateId", response.body.id);
+    }
+%}
+
+### 读取当前版本，保存为 currentVersion
+GET http://localhost:8080/stories/{{candidateStoryId}}/versions
+
+> {%
+    if (response.status === 200) {
+        const versions = response.body;
+        const current = versions[versions.length - 1].version;
+        client.global.set("currentVersion", current);
+        client.global.set("staleExpectedVersion", current - 1);
+    }
+%}
+
+### 正确版本合并：预期 201，生成新的 PENDING 候选
+POST http://localhost:8080/candidates/{{mergeSourceCandidateId}}/merge
+Content-Type: application/json
+
+{
+  "expectedVersion": {{currentVersion}},
+  "title": "合并后标题",
+  "content": "合并后正文"
+}
+
+> {%
+    if (response.status === 201) {
+        client.global.set("mergedCandidateId", response.body.id);
+    }
+%}
+
+### 过期版本合并：预期 409
+POST http://localhost:8080/candidates/{{mergeSourceCandidateId}}/merge
+Content-Type: application/json
+
+{
+  "expectedVersion": {{staleExpectedVersion}},
+  "title": "过期合并标题",
+  "content": "过期合并正文"
+}
+
+### 最终检查：预期 200
+GET http://localhost:8080/stories/{{candidateStoryId}}
+
+### 最终版本历史：预期 200
+GET http://localhost:8080/stories/{{candidateStoryId}}/versions
+
+### 候选状态检查：预期分别为 ACCEPTED、REJECTED、PENDING、PENDING、PENDING
+GET http://localhost:8080/candidates/{{acceptedCandidateId}}
+
+###
+GET http://localhost:8080/candidates/{{rejectedCandidateId}}
+
+###
+GET http://localhost:8080/candidates/{{staleCandidateId}}
+
+###
+GET http://localhost:8080/candidates/{{mergeSourceCandidateId}}
+
+###
+GET http://localhost:8080/candidates/{{mergedCandidateId}}

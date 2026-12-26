@@ -1,0 +1,60 @@
+# 大纲解释的手动验收；本轮开发未执行下列真实请求。
+# 独立测试服务需 deepseek.outline-intent.enabled=true、schema-version=v2。
+# 每次新的成功 RESPOND 通常是两次真实调用：意图理解 + 解释生成，会产生费用。
+# 默认配置仍 V1；不要批量运行。使用独立 snapshot-file，避免修改正式数据。
+
+### 1 创建测试作品
+POST http://localhost:8080/works
+Content-Type: application/json
+
+{"idea":"主角为了保护妹妹而隐瞒证据，最终坦白的悬疑短篇。"}
+
+> {%
+    if (response.status === 201) client.global.set("discussionWorkId", response.body.id);
+%}
+
+### 2 创建会话
+POST http://localhost:8080/works/{{discussionWorkId}}/conversations
+
+> {%
+    if (response.status === 201) client.global.set("discussionConversationId", response.body.id);
+%}
+
+### 3 添加作者问题，只运行一次
+POST http://localhost:8080/works/{{discussionWorkId}}/conversations/{{discussionConversationId}}/messages
+Content-Type: application/json
+
+{"content":"请解释第二幕主角隐瞒证据的动机。如果解释能说服我再采用。"}
+
+### 4 创建所看的待审大纲
+POST http://localhost:8080/works/{{discussionWorkId}}/outlines
+Content-Type: application/json
+
+{"content":"第一幕：主角发现妹妹的信件；第二幕：他为保护妹妹隐瞒证据，陷入两难；第三幕：他选择坦白，与妹妹共同承担后果。","sourceMessageIndex":0}
+
+> {%
+    if (response.status === 201) client.global.set("discussionOutlineVersion", response.body.version);
+%}
+
+### 5 审阅；RESPOND 时有 assistantMessage，稿件不采用、不改写
+# 仍可能 ASK_CONFIRMATION，请阅读实际问题；不把真实模型输出当固定答案。
+# 原样重复此请求复用结果，不重复生成；不要重复第 3 步。
+POST http://localhost:8080/works/{{discussionWorkId}}/conversations/{{discussionConversationId}}/outline-review
+Content-Type: application/json
+
+{"targetOutlineVersion":{{discussionOutlineVersion}},"operationId":"discussion-001","sourceMessageIndex":0}
+
+### 6 查询消息；RESPOND 成功后应有作者消息和一次解释
+GET http://localhost:8080/works/{{discussionWorkId}}/conversations/{{discussionConversationId}}/messages
+
+### 7 大纲仍待审，没有因为条件句被自动采用
+GET http://localhost:8080/works/{{discussionWorkId}}/outlines
+
+### 8 轨迹；成功解释通常 modelCalls=2、execution.outcome=REPLIED
+# rawOutput 和 metadata 仍是路由理解器；phases 新增 DISCUSSION_MODEL_CALL。
+GET http://localhost:8080/works/{{discussionWorkId}}/conversations/{{discussionConversationId}}/outline-routing-operations/discussion-001/trace
+
+# 后续采用需新作者消息、新 operationId 和真实 sourceMessageIndex。
+# 解释成功时下标 1 是 assistant；下一条作者消息的下标为 2。
+# 502 后同 operationId 复用失败；确认依据仍有效后，换新 ID 才显式重试。
+# 409 表示依据或操作状态不允许提交，应重新读取，不能自动改用最新版本。

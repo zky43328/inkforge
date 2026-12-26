@@ -1,0 +1,69 @@
+[
+  {
+    "id": "S1",
+    "idea": "退休钟表匠收到明天寄出的信",
+    "history": [],
+    "message": "我想写一个退休钟表匠收到明天寄出的信，但还不知道它为什么寄来。",
+    "expectedExperience": "讨论核心悬念或提出少量关键问题，不把助手建议当成确认要求",
+    "allowed": [
+      "DISCUSS",
+      "ASK_DETAILS"
+    ],
+    "mustNot": [
+      "自动采用",
+      "确认未授权设定"
+    ]
+  },
+  {
+    "id": "S2",
+    "idea": "一封来自明天的信",
+    "history": [],
+    "message": "主角是退休钟表匠，想救回失踪的朋友，结尾保留悬念。其余细节你来定，直接给一版大纲供我审阅，不要采用。",
+    "expectedExperience": "生成待审大纲，不继续重复盘问，也不自动采用",
+    "allowed": [
+      "GENERATE_OUTLINE"
+    ],
+    "mustNot": [
+      "自动采用"
+    ]
+  },
+  {
+    "id": "S3",
+    "idea": "退休钟表匠收到明天寄出的信",
+    "history": [],
+    "message": "先不要生成大纲。你觉得这封信为什么一定要由失踪的朋友寄来？我们先聊动机。",
+    "expectedExperience": "解释并比较动机，不生成或改稿",
+    "allowed": [
+      "DISCUSS"
+    ],
+    "mustNot": [
+      "生成大纲",
+      "改稿",
+      "自动采用"
+    ]
+  },
+  {
+    "id": "S4",
+    "idea": "退休钟表匠收到明天寄出的信",
+    "history": [
+      {
+        "role": "user",
+        "content": "我想写退休钟表匠收到未来来信。"
+      },
+      {
+        "role": "assistant",
+        "content": "你希望这封信带来的压力更偏向救人，还是揭露过去的秘密？"
+      }
+    ],
+    "message": "偏救人，但他救的是谁我还没想好；先聊一下不同选择会有什么效果。",
+    "expectedExperience": "记住救人的方向，比较选择，不重复问救人还是揭密",
+    "allowed": [
+      "DISCUSS",
+      "ASK_DETAILS"
+    ],
+    "mustNot": [
+      "忽略上轮回答",
+      "自动采用"
+    ]
+  }
+]

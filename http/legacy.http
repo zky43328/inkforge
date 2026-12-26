@@ -1,0 +1,141 @@
+# 历史练习请求：旧聊天、Story、候选。新作品会话见 ../requests.http。
+
+### 测试问候接口
+GET http://localhost:8080/hello?name=拾念
+
+### 测试生成故事
+POST http://localhost:8080/deepseek-chat
+Content-Type: application/json
+
+{
+  "inspiration": "主角收到一封来自明天的信。第一人称，200字左右，结尾留下悬念。"
+}
+
+### 第一轮：生成角色设定
+POST http://localhost:8080/deepseek-chat
+Content-Type: application/json
+
+{
+  "conversationId": "tese-1",
+  "inspiration": "帮我设计一个侦探角色，只返回姓名和一个独特习惯，50字以内。"
+}
+
+### 第二轮：沿用角色
+POST http://localhost:8080/deepseek-chat
+Content-Type: application/json
+
+{
+  "inspiration": "刚才那个侦探叫什么？有什么独特习惯？"
+}
+
+### 第一轮：设定角色
+POST http://localhost:8080/deepseek-chat
+Content-Type: application/json
+
+{
+  "conversationId": "delete-test",
+  "inspiration": "记住这个角色设定：侦探叫陆迟，思考时会把硬币立在桌上。请简短确认。"
+}
+
+### 第二轮：询问角色
+POST http://localhost:8080/deepseek-chat
+Content-Type: application/json
+
+{
+  "conversationId": "delete-test",
+  "inspiration": "刚才的侦探叫什么？思考时有什么习惯？"
+}
+
+### 查看对话历史
+GET http://localhost:8080/conversations/delete-test/messages
+
+### 删除测试对话
+DELETE http://localhost:8080/conversations/delete-test
+
+### 查看测试对话历史
+GET http://localhost:8080/conversations/delete-test/messages
+
+### 测试模型调用失败
+POST http://localhost:8080/deepseek-chat
+Content-Type: application/json
+
+{
+  "conversationId": "error-test",
+  "inspiration": "请写一个50字的故事。"
+}
+
+### 创建作品
+POST http://localhost:8080/stories
+Content-Type: application/json
+
+{
+  "version": 1,
+  "title": "合并测试",
+  "content": "旧开头,旧结尾"
+}
+
+### 查询作品：将下面的 ID 替换为创建接口返回的值
+GET http://localhost:8080/stories/2ec3202f-7a9b-4b4c-964f-f6c9dffb9908
+### 查询不存在的作品
+GET http://localhost:8080/stories/not-exist
+
+### 查看作品版本
+GET http://localhost:8080/stories/f80ea1a4-80ba-4188-a356-6c166be5800a/versions
+
+### 修改作品
+PUT http://localhost:8080/stories/2ec3202f-7a9b-4b4c-964f-f6c9dffb9908
+Content-Type: application/json
+
+{
+  "title": "第四版标题",
+  "content": "再次修改开头,啦啦啦啦"
+}
+
+
+### 查询指定版本
+GET http://localhost:8080/stories/2de702a2-ab26-415b-ba00-c16acc7713a3/versions/2
+
+
+### 将第 1 版恢复为当前稿，并追加新版本
+POST http://localhost:8080/stories/2de702a2-ab26-415b-ba00-c16acc7713a3/versions/4/restore
+
+### 查询作品列表
+GET http://localhost:8080/stories
+
+### 创建候选
+POST http://localhost:8080/stories/2ec3202f-7a9b-4b4c-964f-f6c9dffb9908/candidates
+Content-Type: application/json
+
+{
+  "title": "模型修改了结尾",
+  "content": "旧开头,新结尾"
+}
+
+### 查询候选
+GET http://localhost:8080/candidates/77dd2b83-8fcd-42fe-a666-07c2ecc6d492
+###  拒绝候选
+POST http://localhost:8080/candidates/9e95e4-88a0-44e1-bdf5-96c98e7f9c4c/reject
+
+### 接受候选
+POST http://localhost:8080/candidates/5a2d7321-957e-4956-9184-5b1881cf6abf/accept
+
+### 查询候选审阅数据
+GET http://localhost:8080/candidates/2ec3202f-7a9b-4b4c-964f-f6c9dffb9908/review
+
+### 创建合并候选
+POST http://localhost:8080/candidates/77dd2b83-8fcd-42fe-a666-07c2ecc6d492/merge
+Content-Type: application/json
+
+{
+  "expectedVersion": 5,
+  "title": "过期的合并结果",
+  "content": "新开头，新结尾"
+}
+
+
+
+
+
+
+
+

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shinianjava.memory.chapter.storage.MemoryCorrectionMapper">
+ <resultMap id="row" type="com.shinianjava.memory.chapter.storage.MemoryCorrectionMapper$Row"><constructor>
+  <arg column="work_id" javaType="java.lang.String"/><arg column="id" javaType="java.lang.String"/>
+  <arg column="conversation_id" javaType="java.lang.String"/><arg column="operation_id" javaType="java.lang.String"/>
+  <arg column="chapter_id" javaType="java.lang.String"/><arg column="version" javaType="_int"/><arg column="position" javaType="_int"/>
+  <arg column="source_hash" javaType="java.lang.String"/><arg column="chapter_revision" javaType="_long"/>
+  <arg column="memory_hash" javaType="java.lang.String"/><arg column="source_message_index" javaType="_int"/>
+  <arg column="review_message_index" javaType="_int"/><arg column="author_note" javaType="java.lang.String"/>
+  <arg column="review_text" javaType="java.lang.String"/><arg column="before_json" javaType="java.lang.String"/>
+  <arg column="after_json" javaType="java.lang.String"/><arg column="state" javaType="java.lang.String"/><arg column="decision_message_index" javaType="java.lang.Integer"/>
+ </constructor></resultMap>
+ <select id="pending" resultMap="row">SELECT * FROM memory_corrections WHERE work_id=#{work} <if test="conversation != null">AND conversation_id=#{conversation}</if> AND state='PROPOSED'</select>
+ <select id="find" resultMap="row">SELECT * FROM memory_corrections WHERE work_id=#{work} AND id=#{id}</select>
+ <select id="list" resultMap="row">SELECT * FROM memory_corrections WHERE work_id=#{work} ORDER BY created_at DESC,id DESC LIMIT #{limit} OFFSET #{offset}</select>
+ <insert id="insert">INSERT INTO memory_corrections(work_id,id,conversation_id,operation_id,chapter_id,version,position,source_hash,chapter_revision,memory_hash,source_message_index,review_message_index,author_note,review_text,before_json,after_json,state,created_at,updated_at) VALUES(#{work},#{id},#{conversation},#{operation},#{chapter},#{version},#{position},#{sourceHash},#{revision},#{memoryHash},#{source},#{review},#{note},#{reviewText},#{beforeJson},#{afterJson},#{state},UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))</insert>
+ <update id="decide">UPDATE memory_corrections SET state=#{state},decision_message_index=#{source},updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{work} AND id=#{id} AND state='PROPOSED'</update>
+ <update id="invalidateFrom">UPDATE memory_corrections SET state='STALE',updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{work} AND position>=#{position} AND id!=#{exceptId} AND state='APPLIED' AND NOT (JSON_UNQUOTE(JSON_EXTRACT(after_json,'$.protocol')) &lt;=> 'chapter-note-1')</update>
+ <update id="supersedeNote">UPDATE memory_corrections SET state='STALE',updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{workId} AND chapter_id=#{chapterId} AND version=#{version} AND id!=#{id} AND state='APPLIED' AND JSON_UNQUOTE(JSON_EXTRACT(after_json,'$.protocol'))='chapter-note-1'</update>
+</mapper>

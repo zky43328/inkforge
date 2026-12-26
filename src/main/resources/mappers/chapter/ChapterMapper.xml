@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shinianjava.writing.chapter.storage.ChapterMapper">
+  <resultMap id="head" type="com.shinianjava.writing.chapter.storage.ChapterMapper$Head">
+    <constructor><idArg column="work_id" javaType="java.lang.String"/><idArg column="id" javaType="java.lang.String"/>
+      <arg column="position" javaType="_int"/><arg column="accepted_version" javaType="java.lang.Integer"/><arg column="pending_version" javaType="java.lang.Integer"/></constructor>
+  </resultMap>
+  <resultMap id="version" type="com.shinianjava.writing.chapter.storage.ChapterMapper$Row">
+    <constructor><idArg column="work_id" javaType="java.lang.String"/><idArg column="chapter_id" javaType="java.lang.String"/><idArg column="version" javaType="_int"/>
+      <arg column="title" javaType="java.lang.String"/><arg column="content" javaType="java.lang.String"/><arg column="change_kind" javaType="java.lang.String"/>
+      <arg column="base_version" javaType="java.lang.Integer"/><arg column="restored_from_version" javaType="java.lang.Integer"/>
+      <arg column="source_conversation_id" javaType="java.lang.String"/><arg column="source_message_index" javaType="_int"/>
+      <arg column="outline_version" javaType="_int"/><arg column="requirement_version" javaType="_long"/><arg column="selection_revision" javaType="_long"/>
+      <arg column="preceding_versions_json" javaType="java.lang.String"/><arg column="model_metadata_json" javaType="java.lang.String"/>
+      <arg column="plot_evidence_json" javaType="java.lang.String"/></constructor>
+  </resultMap>
+  <select id="revision" resultType="long">SELECT chapter_revision FROM work_heads WHERE work_id=#{work}</select>
+  <select id="heads" resultMap="head">SELECT work_id,id,position,accepted_version,pending_version FROM chapters WHERE work_id=#{work} ORDER BY position</select>
+  <select id="versions" resultMap="version">SELECT work_id,chapter_id,version,title,content,change_kind,base_version,restored_from_version,source_conversation_id,source_message_index,outline_version,requirement_version,selection_revision,preceding_versions_json,model_metadata_json,plot_evidence_json FROM chapter_versions WHERE work_id=#{work} ORDER BY chapter_id,version</select>
+  <insert id="insertHead">INSERT INTO chapters(work_id,id,position) VALUES(#{workId},#{id},#{position})</insert>
+  <insert id="insertVersion">INSERT INTO chapter_versions(work_id,chapter_id,version,title,content,change_kind,base_version,restored_from_version,source_conversation_id,source_message_index,outline_version,requirement_version,selection_revision,preceding_versions_json,model_metadata_json,plot_evidence_json,created_at) VALUES(#{workId},#{chapterId},#{version},#{title},#{content},#{changeKind},#{baseVersion},#{restoredFromVersion},#{sourceConversationId},#{sourceMessageIndex},#{outlineVersion},#{requirementVersion},#{selectionRevision},#{precedingJson},#{modelJson},#{evidenceJson,jdbcType=VARCHAR},UTC_TIMESTAMP(6))</insert>
+  <update id="pending">UPDATE chapters SET pending_version=#{version} WHERE work_id=#{work} AND id=#{chapter}</update>
+  <update id="adopt">UPDATE chapters SET accepted_version=#{version},pending_version=NULL WHERE work_id=#{work} AND id=#{chapter} AND pending_version=#{version}</update>
+  <update id="increase">UPDATE work_heads SET chapter_revision=chapter_revision+1 WHERE work_id=#{work}</update>
+</mapper>

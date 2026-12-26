@@ -1,0 +1,280 @@
+{
+  "contractVersion": "outline-routing-benchmark-v1",
+  "datasetVersion": "outline-v2-feedback-boundary-candidate-1",
+  "labelPolicyVersion": "outline-label-policy-i06-1",
+  "split": "DEV",
+  "review": {
+    "status": "AI_DRAFT",
+    "reviewedBy": null,
+    "reviewedAt": null
+  },
+  "cases": [
+    {
+      "id": "F01",
+      "group": "feedback-F01",
+      "tags": [
+        "feedback-boundary",
+        "development-only",
+        "fixed-output-backend-check"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:0",
+        "userMessage": "第二幕还不紧凑，这版不要采用。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "DEFER_OR_REJECT",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "第二幕还不紧凑，这版不要采用。"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "NO_CHANGE",
+      "expectedWrite": "NONE",
+      "rationale": "作者已确认：无相关前文时，将评价作为拒绝采用的理由，保留稿件，不自行生成修订任务。"
+    },
+    {
+      "id": "F02",
+      "group": "feedback-F02",
+      "tags": [
+        "feedback-boundary",
+        "development-only",
+        "fixed-output-backend-check"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:0",
+        "userMessage": "把第二幕写紧凑些，这版先不采用。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "把第二幕写紧凑些，这版先不采用。"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "把第二幕写紧凑些；先不采用，仅创建待审稿。",
+      "expectedAction": "REVISE",
+      "expectedWrite": "CREATE_PENDING",
+      "rationale": "作者已确认：提出修改目标，并限制不采用；只生成待审稿。"
+    },
+    {
+      "id": "F03",
+      "group": "feedback-F03",
+      "tags": [
+        "feedback-boundary",
+        "development-only",
+        "fixed-output-backend-check"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:0",
+        "userMessage": "第二幕有点拖。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "AMBIGUOUS",
+          "intents": [
+            {
+              "type": "UNKNOWN",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "第二幕有点拖。"
+              ]
+            }
+          ],
+          "relation": "UNRESOLVED",
+          "ambiguityCode": "UNSPECIFIED"
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "ASK_CONFIRMATION",
+      "expectedWrite": "NONE",
+      "rationale": "作者已确认：无相关前文时，仅有评价，先确认希望讨论还是调整稿件。"
+    },
+    {
+      "id": "F04",
+      "group": "feedback-F04",
+      "tags": [
+        "feedback-boundary",
+        "development-only",
+        "fixed-output-backend-check"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:2",
+        "userMessage": "第二幕有点拖。",
+        "previousMessages": [
+          {
+            "role": "user",
+            "content": "接下来请根据我指出的问题调整第二幕，先出待审稿，不自动采用。"
+          },
+          {
+            "role": "assistant",
+            "content": "请指出第二幕需要调整的问题。"
+          }
+        ],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "第二幕有点拖。"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "根据已明确的修改任务调整第二幕拖沓的问题，仅创建待审稿，不自动采用。",
+      "expectedAction": "REVISE",
+      "expectedWrite": "CREATE_PENDING",
+      "rationale": "上下文对照草稿：前文已明确修改任务，当前评价补充修改目标；与F03原话相同，必须保留前文。"
+    },
+    {
+      "id": "F05",
+      "group": "feedback-F05",
+      "tags": [
+        "feedback-boundary",
+        "development-only",
+        "fixed-output-backend-check"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:0",
+        "userMessage": "第二幕可以写得紧凑一点吗？",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "REQUEST_OUTLINE_REVISION",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "第二幕可以写得紧凑一点吗？"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": "把第二幕写得紧凑一点，仅创建待审稿。",
+      "expectedAction": "REVISE",
+      "expectedWrite": "CREATE_PENDING",
+      "rationale": "扩展标签草稿：礼貌问句表达改稿请求，不能只根据问号当成讨论。"
+    },
+    {
+      "id": "F06",
+      "group": "feedback-F06",
+      "tags": [
+        "feedback-boundary",
+        "development-only",
+        "fixed-output-backend-check"
+      ],
+      "input": {
+        "memory": null,
+        "currentOutline": "第一幕：林岚在旧车站发现匿名信。第二幕：她追查失踪的哥哥。第三幕：她公开真相并与父亲和解。",
+        "targetOutlineVersion": 2,
+        "knownOutlineVersions": [
+          1,
+          2
+        ],
+        "messageRef": "user:0",
+        "userMessage": "第二幕有点拖，先聊聊原因，暂时别改。",
+        "previousMessages": [],
+        "clarification": null
+      },
+      "hasPendingOutline": true,
+      "acceptable": [
+        {
+          "status": "UNDERSTOOD",
+          "intents": [
+            {
+              "type": "ASK_ABOUT_OUTLINE",
+              "targetRef": "outline:2",
+              "evidenceAnchors": [
+                "第二幕有点拖，先聊聊原因，暂时别改。"
+              ]
+            }
+          ],
+          "relation": "SINGLE",
+          "ambiguityCode": null
+        }
+      ],
+      "revisionRequirement": null,
+      "expectedAction": "RESPOND",
+      "expectedWrite": "NONE",
+      "rationale": "扩展标签草稿：明确先讨论原因且不改稿，不把讨论内容补入大纲。"
+    }
+  ]
+}

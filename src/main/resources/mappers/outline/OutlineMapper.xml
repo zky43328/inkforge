@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shinianjava.writing.outline.storage.OutlineMapper">
+  <resultMap id="outline" type="com.shinianjava.writing.outline.OutlineVersion"><constructor>
+    <arg column="work_id" javaType="java.lang.String"/><arg column="version" javaType="_int"/><arg column="content" javaType="java.lang.String"/><arg column="review_status" javaType="com.shinianjava.writing.outline.OutlineVersionStatus"/><arg column="source_message_index" javaType="_int"/>
+  </constructor></resultMap>
+  <select id="history" resultMap="outline">SELECT * FROM outline_versions WHERE work_id=#{work} ORDER BY version</select>
+  <select id="accepted" resultMap="outline">SELECT o.* FROM outline_versions o JOIN work_heads h ON h.work_id=o.work_id AND h.accepted_outline_version=o.version WHERE o.work_id=#{work}</select>
+  <select id="pending" resultMap="outline">SELECT o.* FROM outline_versions o JOIN work_heads h ON h.work_id=o.work_id AND h.pending_outline_version=o.version WHERE o.work_id=#{work}</select>
+  <insert id="insert">INSERT INTO outline_versions(work_id,version,content,review_status,source_conversation_id,source_message_index,requirement_version,base_outline_version,created_at) VALUES(#{outline.workId},#{outline.version},#{outline.content},#{outline.status},#{conversation},#{outline.sourceMessageIndex},#{requirements},#{base},UTC_TIMESTAMP(6))</insert>
+  <update id="pendingHead">UPDATE work_heads SET pending_outline_version=#{version},outline_epoch=outline_epoch+1 WHERE work_id=#{work}</update>
+  <update id="supersede">UPDATE outline_versions SET review_status='SUPERSEDED' WHERE work_id=#{work} AND review_status='ACCEPTED'</update>
+  <update id="accept">UPDATE outline_versions SET review_status='ACCEPTED' WHERE work_id=#{work} AND version=#{version}</update>
+  <update id="acceptedHead">UPDATE work_heads SET accepted_outline_version=#{version},pending_outline_version=NULL,outline_epoch=outline_epoch+1 WHERE work_id=#{work}</update>
+</mapper>

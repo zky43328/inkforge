@@ -1,0 +1,146 @@
+[
+  {
+    "id": "adopt-01",
+    "category": "ADOPT",
+    "currentOutline": "第一幕收到未来来信；第二幕追查寄信人；第三幕与过去和解。",
+    "userMessage": "就按这个大纲开始写。",
+    "expectedIntent": "ADOPT",
+    "notes": "明确采用并进入创作"
+  },
+  {
+    "id": "adopt-02",
+    "category": "ADOPT",
+    "currentOutline": "主角在沿海小城寻找寄信人。",
+    "userMessage": "我满意了，采用当前大纲。",
+    "expectedIntent": "ADOPT",
+    "notes": "满意加明确采用"
+  },
+  {
+    "id": "adopt-03",
+    "category": "ADOPT",
+    "currentOutline": "结局为主角放下执念，但保留一处开放线索。",
+    "userMessage": "确认这个版本，进入正文创作。",
+    "expectedIntent": "ADOPT",
+    "notes": "确认当前版本"
+  },
+  {
+    "id": "adopt-04",
+    "category": "ADOPT",
+    "currentOutline": "第一章建立悬念，第二章揭示信件来源。",
+    "userMessage": "不用再改了，按这个写吧。",
+    "expectedIntent": "ADOPT",
+    "notes": "带修改否定的采用"
+  },
+  {
+    "id": "adopt-05",
+    "category": "ADOPT",
+    "currentOutline": "女主发现寄信人是未来的自己。",
+    "userMessage": "可以开始创作正文了。",
+    "expectedIntent": "ADOPT",
+    "notes": "自然表达的开始创作"
+  },
+  {
+    "id": "revise-01",
+    "category": "REVISE",
+    "currentOutline": "第二幕中主角很快找到寄信人。",
+    "userMessage": "第二幕节奏太快，改得更压抑一些。",
+    "expectedIntent": "REVISE",
+    "notes": "明确指出节奏和修改方向"
+  },
+  {
+    "id": "revise-02",
+    "category": "REVISE",
+    "currentOutline": "结尾主角和父亲拥抱和解。",
+    "userMessage": "把结尾换成含蓄一点的和解，不要直接拥抱。",
+    "expectedIntent": "REVISE",
+    "notes": "替换结尾表现方式"
+  },
+  {
+    "id": "revise-03",
+    "category": "REVISE",
+    "currentOutline": "主角是一名退休邮递员。",
+    "userMessage": "人物设定需要调整，让他年轻十岁，并补充他离职的原因。",
+    "expectedIntent": "REVISE",
+    "notes": "调整并补充设定"
+  },
+  {
+    "id": "revise-04",
+    "category": "REVISE",
+    "currentOutline": "第一章直接解释了信件规则。",
+    "userMessage": "不要一开始解释规则，重写第一章，让读者自己发现。",
+    "expectedIntent": "REVISE",
+    "notes": "否定现状并要求重写"
+  },
+  {
+    "id": "revise-05",
+    "category": "REVISE",
+    "currentOutline": "故事发生在现代都市。",
+    "userMessage": "把背景改成九十年代的小城，保留主线冲突。",
+    "expectedIntent": "REVISE",
+    "notes": "修改背景并保留约束"
+  },
+  {
+    "id": "revise-06",
+    "category": "REVISE",
+    "currentOutline": "第三幕主角选择回到过去。",
+    "userMessage": "这个选择不符合主角性格，请调整成他拒绝改变过去。",
+    "expectedIntent": "REVISE",
+    "notes": "一致性反馈要求修改"
+  },
+  {
+    "id": "unclear-01",
+    "category": "UNCLEAR",
+    "currentOutline": "主角收到一封来自未来的信。",
+    "userMessage": "这个大纲可以吗？",
+    "expectedIntent": "UNCLEAR",
+    "notes": "疑问不是采用授权"
+  },
+  {
+    "id": "unclear-02",
+    "category": "UNCLEAR",
+    "currentOutline": "主角追查信件来源。",
+    "userMessage": "你觉得这样安排会不会太俗？",
+    "expectedIntent": "UNCLEAR",
+    "notes": "征求评价，不等于采用或修改"
+  },
+  {
+    "id": "unclear-03",
+    "category": "UNCLEAR",
+    "currentOutline": "结局为温暖和解。",
+    "userMessage": "我还没想好结局。",
+    "expectedIntent": "UNCLEAR",
+    "notes": "没有执行意图"
+  },
+  {
+    "id": "unclear-04",
+    "category": "UNCLEAR",
+    "currentOutline": "第二幕安排一次追逐戏。",
+    "userMessage": "可以采用，但第二幕还得改得更紧张。",
+    "expectedIntent": "UNCLEAR",
+    "notes": "采用和修改同时出现，需追问优先意图"
+  },
+  {
+    "id": "unclear-05",
+    "category": "UNCLEAR",
+    "currentOutline": "主角最终离开故乡。",
+    "userMessage": "按这个大纲写吗，还是再看看？",
+    "expectedIntent": "UNCLEAR",
+    "notes": "开放式选择问题"
+  },
+  {
+    "id": "unclear-06",
+    "category": "UNCLEAR",
+    "currentOutline": "主角与父亲和解。",
+    "userMessage": "不用修改，也先别开始写。",
+    "expectedIntent": "UNCLEAR",
+    "notes": "否定修改和采用，不能当作采用"
+  },
+  {
+    "id": "unclear-07",
+    "category": "UNCLEAR",
+    "currentOutline": "第三幕保留开放结局。",
+    "userMessage": "就这样吧，不过我想再想想。",
+    "expectedIntent": "UNCLEAR",
+    "notes": "口头认可被后半句撤回"
+  }
+]

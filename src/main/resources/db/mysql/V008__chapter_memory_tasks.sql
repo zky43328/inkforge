@@ -1,0 +1,35 @@
+CREATE TABLE chapter_memory_tasks (
+ work_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ chapter_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ version INT NOT NULL,
+ protocol VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ position INT NOT NULL,
+ source_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ state VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ attempts INT NOT NULL DEFAULT 0,
+ token CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ digest_json JSON NULL,
+ failure_code VARCHAR(48) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ created_at DATETIME(6) NOT NULL,
+ updated_at DATETIME(6) NOT NULL,
+ PRIMARY KEY(work_id,chapter_id,version,protocol),
+ FOREIGN KEY(work_id,chapter_id,version) REFERENCES chapter_versions(work_id,chapter_id,version),
+ CHECK(position>0),CHECK(attempts>=0),
+ CHECK(state IN ('PENDING','RUNNING','SUCCEEDED','FAILED','STALE')),
+ INDEX ix_chapter_memory_pending(work_id,state,position)
+) ENGINE=InnoDB;
+CREATE TABLE chapter_memory_attempts (
+ work_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ chapter_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ version INT NOT NULL,
+ protocol VARCHAR(96) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ operation_id VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ token CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ state VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+ failure_code VARCHAR(48) CHARACTER SET ascii COLLATE ascii_bin NULL,
+ created_at DATETIME(6) NOT NULL,
+ updated_at DATETIME(6) NOT NULL,
+ PRIMARY KEY(work_id,chapter_id,version,protocol,operation_id),
+ FOREIGN KEY(work_id,chapter_id,version,protocol) REFERENCES chapter_memory_tasks(work_id,chapter_id,version,protocol),
+ CHECK(state IN ('RUNNING','SUCCEEDED','FAILED','STALE'))
+) ENGINE=InnoDB;

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shinianjava.writing.work.storage.WorkMapper">
+  <resultMap id="work" type="com.shinianjava.writing.work.Work">
+    <constructor><idArg column="id" javaType="java.lang.String"/><arg column="idea" javaType="java.lang.String"/></constructor>
+  </resultMap>
+  <select id="get" resultMap="work">SELECT id,idea FROM works WHERE id=#{id}</select>
+  <select id="list" resultMap="work">SELECT id,idea FROM works ORDER BY updated_at DESC,id DESC</select>
+  <insert id="insert">INSERT INTO works(id,title,idea,created_at,updated_at) VALUES(#{id},'未命名作品',#{idea},UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))</insert>
+  <insert id="insertInitialRequirements">INSERT INTO requirement_snapshots(work_id,version,created_at) VALUES(#{id},0,UTC_TIMESTAMP(6))</insert>
+  <insert id="insertHead">INSERT INTO work_heads(work_id) VALUES(#{id})</insert>
+  <select id="lock" resultType="string">SELECT id FROM works WHERE id=#{id} FOR UPDATE</select>
+  <update id="touch">UPDATE works SET updated_at=UTC_TIMESTAMP(6) WHERE id=#{id}</update>
+</mapper>

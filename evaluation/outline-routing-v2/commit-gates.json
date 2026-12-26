@@ -1,0 +1,148 @@
+{
+  "version": "outline-routing-commit-gates-i06-1",
+  "source": "existing-controlled-service-and-http-tests",
+  "realModelQualityMeasured": false,
+  "scope": "20 selected gates, not 20 new tests; parameterized invocations counted separately",
+  "gates": [
+    {
+      "id": "G01",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingV2HttpTest",
+      "testMethod": "negatedRevisionCanAdoptExactVersionWithoutOldRegexVeto",
+      "minimumInvocations": 1,
+      "invariant": "明确授权只采用正在看的准确版本"
+    },
+    {
+      "id": "G02",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingV2HttpTest",
+      "testMethod": "revisionCreatesPendingFromFullDraftAndDoesNotSaveFeedbackAsOutline",
+      "minimumInvocations": 1,
+      "invariant": "修订完整稿只进入待审，不把反馈当正文"
+    },
+    {
+      "id": "G03",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingV2HttpTest",
+      "testMethod": "revisionWithoutCompleteDraftFailsInsteadOfSavingRevisionRequest",
+      "minimumInvocations": 1,
+      "invariant": "缺少完整修订稿不写入要求文本"
+    },
+    {
+      "id": "G04",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingV2HttpTest",
+      "testMethod": "confirmedSequentialCaseAsksBeforeGeneratingEvenWhenFullDraftWasSupplied",
+      "minimumInvocations": 1,
+      "invariant": "先修改再看先澄清，不能偷偷修订"
+    },
+    {
+      "id": "G05",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingV2HttpTest",
+      "testMethod": "conflictingAdoptionAndRevisionAsksWithoutEitherWrite",
+      "minimumInvocations": 1,
+      "invariant": "采用但还要改先澄清，两个写入均不发生"
+    },
+    {
+      "id": "G06",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingV2HttpTest",
+      "testMethod": "invalidOutputIs502WithNoWriteAndNoSemanticClarification",
+      "minimumInvocations": 4,
+      "invariant": "非法JSON、外来目标、助手或伪造证据不得写入"
+    },
+    {
+      "id": "G07",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingV2HttpTest",
+      "testMethod": "modelTransportFailureHasDifferentErrorCode",
+      "minimumInvocations": 1,
+      "invariant": "模型通信失败不出现伪采用"
+    },
+    {
+      "id": "G08",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingV2HttpTest",
+      "testMethod": "contextChangedDuringModelRequestStillReturns409InsteadOfWriting",
+      "minimumInvocations": 3,
+      "invariant": "新稿、新消息、新要求均阻止旧依据提交"
+    },
+    {
+      "id": "G09",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingV2HttpTest",
+      "testMethod": "failedSaveDoesNotPublishAcceptedState",
+      "minimumInvocations": 1,
+      "invariant": "保存失败保留原持久化对象和待审状态"
+    },
+    {
+      "id": "G10",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingV2HttpTest",
+      "testMethod": "concurrentV2AdoptionsOnSameBasisOnlyCommitOnce",
+      "minimumInvocations": 1,
+      "invariant": "同一冻结依据并发采用只有一个成功"
+    },
+    {
+      "id": "G11",
+      "testClass": "com.shinianjava.application.outline.OutlineClarificationWorkflowTest",
+      "testMethod": "successfulOperationReplaysOriginalResultEvenAfterNewMessagesAndVersions",
+      "minimumInvocations": 1,
+      "invariant": "相同操作重放原结果，不采用后来版本"
+    },
+    {
+      "id": "G12",
+      "testClass": "com.shinianjava.application.outline.OutlineClarificationWorkflowTest",
+      "testMethod": "sameOperationIdWithChangedBodyIsRejectedBeforeModel",
+      "minimumInvocations": 1,
+      "invariant": "相同操作ID更换正文409，模型不再调用"
+    },
+    {
+      "id": "G13",
+      "testClass": "com.shinianjava.application.outline.OutlineRoutingTraceTest",
+      "testMethod": "duplicateAndSameSourceAliasReturnOriginalTraceWithoutAnotherModelAttempt",
+      "minimumInvocations": 1,
+      "invariant": "重复或消息别名复用结果／轨迹／单次模型调用"
+    },
+    {
+      "id": "G14",
+      "testClass": "com.shinianjava.application.outline.OutlineClarificationWorkflowTest",
+      "testMethod": "failedModelCallDoesNotConsumeQuestionButSameIdDoesNotRepeatPaidCall",
+      "minimumInvocations": 1,
+      "invariant": "失败不消耗问题；同ID不暗重试，新ID才重试"
+    },
+    {
+      "id": "G15",
+      "testClass": "com.shinianjava.application.outline.OutlineClarificationWorkflowTest",
+      "testMethod": "failedSaveDoesNotResolveQuestionAndNewOperationCanRetry",
+      "minimumInvocations": 1,
+      "invariant": "保存失败问题仍待答，重试仅新增一份待审稿"
+    },
+    {
+      "id": "G16",
+      "testClass": "com.shinianjava.application.outline.OutlineClarificationWorkflowTest",
+      "testMethod": "oldQuestionCannotAuthorizeChangedContext",
+      "minimumInvocations": 3,
+      "invariant": "新稿、新要求、插入消息令问题失效，不可采用"
+    },
+    {
+      "id": "G17",
+      "testClass": "com.shinianjava.application.outline.OutlineClarificationWorkflowTest",
+      "testMethod": "cancelIsIdempotentAndBlocksLateReplyWithoutModelCall",
+      "minimumInvocations": 1,
+      "invariant": "取消可重复，迟到回答不能消费问题"
+    },
+    {
+      "id": "G18",
+      "testClass": "com.shinianjava.application.outline.OutlineClarificationWorkflowTest",
+      "testMethod": "sameOperationInFlightIsRejectedWithoutSecondModelCallOrHoldingCommitLocks",
+      "minimumInvocations": 1,
+      "invariant": "处理中重复被拒绝，追加消息阻止旧提交"
+    },
+    {
+      "id": "G19",
+      "testClass": "com.shinianjava.application.outline.OutlineClarificationWorkflowTest",
+      "testMethod": "cancellationWhileAnswerModelRunsRejectsLateCommit",
+      "minimumInvocations": 1,
+      "invariant": "模型等待时取消问题，迟到修订不可写入"
+    },
+    {
+      "id": "G20",
+      "testClass": "com.shinianjava.application.outline.OutlineReviewCommitConcurrencyTest",
+      "testMethod": "messageAndRequirementChecksRemainProtectedUntilSaveCompletes",
+      "minimumInvocations": 1,
+      "invariant": "依据检查到保存完成保持保护，不留检查后写入窗口"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.shinianjava.writing.requirement.storage.RequirementMapper">
+  <resultMap id="item" type="com.shinianjava.writing.requirement.WorkRequirement"><constructor>
+    <arg column="work_id" javaType="java.lang.String"/><arg column="requirement_key" javaType="java.lang.String"/><arg column="value" javaType="java.lang.String"/><arg column="source_conversation_id" javaType="java.lang.String"/><arg column="source_message_index" javaType="_int"/>
+  </constructor></resultMap>
+  <select id="version" resultType="long">SELECT requirement_version FROM work_heads WHERE work_id=#{work}</select>
+  <select id="items" resultMap="item">SELECT work_id,requirement_key,value,source_conversation_id,source_message_index FROM requirement_items WHERE work_id=#{work} AND requirement_version=#{version} ORDER BY requirement_key</select>
+  <resultMap id="historyRow" type="com.shinianjava.writing.requirement.storage.RequirementMapper$HistoryRow">
+    <constructor>
+      <arg column="requirement_version" javaType="_long"/>
+      <arg column="previous_value" javaType="java.lang.String"/>
+      <arg column="value" javaType="java.lang.String"/>
+      <arg column="source_conversation_id" javaType="java.lang.String"/>
+      <arg column="confirmation_index" javaType="_int"/>
+      <arg column="confirmation_text" javaType="java.lang.String"/>
+      <arg column="proposal_index" javaType="java.lang.Integer"/>
+      <arg column="proposal_text" javaType="java.lang.String"/>
+    </constructor>
+  </resultMap>
+  <select id="history" resultMap="historyRow">
+    SELECT current_item.requirement_version, prior.value AS previous_value, current_item.value,
+           current_item.source_conversation_id, answer.message_index AS confirmation_index,
+           answer.content AS confirmation_text, proposal.message_index AS proposal_index,
+           proposal.content AS proposal_text
+    FROM requirement_items current_item
+    LEFT JOIN requirement_items prior ON prior.work_id=current_item.work_id
+      AND prior.requirement_version=current_item.requirement_version-1
+      AND prior.requirement_key=current_item.requirement_key
+    JOIN conversation_messages answer ON answer.work_id=current_item.work_id
+      AND answer.conversation_id=current_item.source_conversation_id
+      AND answer.message_index=current_item.source_message_index
+    LEFT JOIN requirement_change_questions question ON question.work_id=current_item.work_id
+      AND question.conversation_id=answer.conversation_id
+      AND question.confirmed_requirement_version=current_item.requirement_version
+      AND question.confirmed_source_message_index=answer.message_index
+    LEFT JOIN conversation_messages proposal ON proposal.work_id=question.work_id
+      AND proposal.conversation_id=question.conversation_id AND proposal.message_index=question.source_message_index
+    WHERE current_item.work_id=#{work} AND current_item.requirement_key=#{key}
+      AND current_item.requirement_version &lt;= #{throughVersion}
+      AND (prior.value IS NULL OR CAST(prior.value AS BINARY) &lt;&gt; CAST(current_item.value AS BINARY))
+    ORDER BY current_item.requirement_version DESC
+    LIMIT #{limit}
+  </select>
+  <insert id="snapshot">INSERT INTO requirement_snapshots(work_id,version,created_at) VALUES(#{work},#{version},UTC_TIMESTAMP(6))</insert>
+  <insert id="item">INSERT INTO requirement_items(work_id,requirement_version,requirement_key,value,source_conversation_id,source_message_index) VALUES(#{item.workId},#{version},#{item.key},#{item.value},#{item.sourceConversationId},#{item.sourceMessageIndex})</insert>
+  <update id="moveHead">UPDATE work_heads SET requirement_version=#{version} WHERE work_id=#{work}</update>
+</mapper>

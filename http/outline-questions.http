@@ -1,0 +1,38 @@
+@baseUrl = http://localhost:8080
+@workId = 替换为当前服务中存在的作品ID
+@conversationId = 替换为属于该作品的会话ID
+@acceptedVersion = 1
+
+### 1. 先核对会话归属；不调用模型
+GET {{baseUrl}}/works/{{workId}}/conversations/{{conversationId}}
+
+### 2. 查看已采用稿，将其 version 填入 acceptedVersion；不调用模型
+# 如果返回404且提示“当前没有正式大纲”，跳过第3项，使用第4项。
+GET {{baseUrl}}/works/{{workId}}/outlines/current
+
+### 3. 对已采用稿独立提问；手动执行会调用真实模型，最多3次
+# 问题不要依赖“刚才”等未传入的聊天历史；本接口不修改稿件、不追加消息。
+POST {{baseUrl}}/works/{{workId}}/conversations/{{conversationId}}/outline-questions
+Content-Type: application/json
+
+{
+  "question": "按照已采用的大纲，中段冲突是什么？为什么这样安排？",
+  "expectedAcceptedVersion": {{acceptedVersion}}
+}
+
+### 4. 仅在没有已采用稿时体验；手动执行会调用真实模型
+# 显式null不能省略。已有采用稿时返回409，不调用模型。
+POST {{baseUrl}}/works/{{workId}}/conversations/{{conversationId}}/outline-questions
+Content-Type: application/json
+
+{
+  "question": "当前已采用的大纲中段是什么？",
+  "expectedAcceptedVersion": null
+}
+
+### 5. 查看聊天历史，确认只读问答没有追加消息；不调用模型
+GET {{baseUrl}}/works/{{workId}}/conversations/{{conversationId}}/messages
+
+# 每次POST都是新运行，不支持operationId去重；上一次失败也不自动重试。
+# 新代码需在用户自行重启后生效。Work/Conversation仍在内存，重启后旧ID可能失效，
+# 请按已有独立体验流程重新创建作品、会话和大纲；不要混用旧HTTP响应里的ID。

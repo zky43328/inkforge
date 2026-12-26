@@ -1,0 +1,44 @@
+{
+  "sampleVersion": "outline-routing-replay-v1",
+  "traceId": "synthetic-demo-not-a-live-operation",
+  "input": {
+    "currentOutline": "第一幕收到来信，第二幕追查，第三幕温暖反转。",
+    "targetOutlineVersion": 1,
+    "knownOutlineVersions": [1],
+    "messageRef": "user:0",
+    "userMessage": "采用第一版",
+    "previousMessages": [],
+    "clarification": null
+  },
+  "selection": {
+    "stage": "OUTLINE_REVIEW",
+    "catalogVersion": "outline-review-catalog-v2-1",
+    "contextSelectorVersion": "previous-six-i03-1",
+    "candidates": ["ACCEPT_OUTLINE", "REQUEST_OUTLINE_REVISION", "ASK_ABOUT_OUTLINE", "DEFER_OR_REJECT", "UNKNOWN"]
+  },
+  "metadata": {
+    "adapterVersion": "outline-json-v2-decoder-1",
+    "model": null,
+    "promptVersion": null,
+    "promptSha256": null,
+    "maxOutputTokens": null,
+    "requestTimeoutMillis": null
+  },
+  "policyVersion": "outline-policy-i04-1",
+  "minimumConfidence": 0.8,
+  "hasPendingOutline": true,
+  "rawOutput": "{\"schemaVersion\":\"outline-routing-v2\",\"status\":\"UNDERSTOOD\",\"intents\":[{\"type\":\"ACCEPT_OUTLINE\",\"targetRef\":\"outline:1\",\"evidence\":[{\"messageRef\":\"user:0\",\"quote\":\"采用第一版\"}]}],\"relation\":\"SINGLE\",\"revisionRequest\":null,\"ambiguityCode\":null,\"confidence\":0.95}",
+  "rawOutputCaptured": true,
+  "rawOutputTruncated": false,
+  "recordedUnderstanding": {
+    "schemaVersion": "outline-routing-v2",
+    "status": "UNDERSTOOD",
+    "intents": [{"type":"ACCEPT_OUTLINE", "targetRef":"outline:1", "evidence":[{"messageRef":"user:0", "quote":"采用第一版"}]}],
+    "relation": "SINGLE",
+    "revisionRequest": null,
+    "ambiguityCode": null,
+    "confidence": 0.95
+  },
+  "recordedDecision": {"action":"ADOPT", "message":"采用正在查看的待审大纲", "reasonCode":"EXPLICIT_ADOPTION"},
+  "recordedFailureCode": null
+}

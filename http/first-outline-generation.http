@@ -1,0 +1,95 @@
+# 首份大纲 → 审阅修改 → 明确采用。
+# 先重启后端加载新代码；沿用独立体验数据目录，勿与其他进程共写快照。
+# 首稿入口不依赖V2开关；可选的自然语言修订／采用需启用V2：
+# deepseek.outline-intent.enabled=true，schema-version=v2。
+# 本轮开发没有执行这些真实请求。第6项调用模型1次；
+# 可选第9项通常2次，第11项通常1次，均可能产生API费用。
+# 不要批量运行；每一步检查结果后再继续。
+
+### 1 创建独立作品
+POST http://localhost:8080/works
+Content-Type: application/json
+
+{"idea":"退休邮递员收到来自未来的信件，寻找失散亲人的短篇悬疑故事。"}
+
+> {%
+    if (response.status === 201) client.global.set("firstOutlineWorkId", response.body.id);
+%}
+
+### 2 创建会话
+POST http://localhost:8080/works/{{firstOutlineWorkId}}/conversations
+
+> {%
+    if (response.status === 201) client.global.set("firstOutlineConversationId", response.body.id);
+%}
+
+### 3 添加作者细节，下标0，只运行一次
+POST http://localhost:8080/works/{{firstOutlineWorkId}}/conversations/{{firstOutlineConversationId}}/messages
+Content-Type: application/json
+
+{"content":"主角是一名退休邮递员。故事要有悬疑感，但最后与失散的亲人重逢，温暖收尾。"}
+
+### 4 将作者已经明确的要求记入要求表，不自动从模型建议提取
+PUT http://localhost:8080/works/{{firstOutlineWorkId}}/requirements/ending
+Content-Type: application/json
+
+{"value":"温暖团圆，不改成悲剧","sourceConversationId":"{{firstOutlineConversationId}}","sourceMessageIndex":0}
+
+### 5 明确请求生成，下标1，只运行一次
+POST http://localhost:8080/works/{{firstOutlineWorkId}}/conversations/{{firstOutlineConversationId}}/messages
+Content-Type: application/json
+
+{"content":"目标是约八千字的短篇，追查过程逐渐加深悬疑。请根据以上讨论生成第一份完整大纲，先给我审阅，不要直接采用。"}
+
+### 6 生成第一份待审大纲：HTTP200，version=1，status=PENDING_REVIEW
+# 这里是明确的生成命令入口，尚未自动判断对话信息是否充分。
+# 原样重复本请求复用结果，不重复生成或保存。
+POST http://localhost:8080/works/{{firstOutlineWorkId}}/conversations/{{firstOutlineConversationId}}/outline-generation
+Content-Type: application/json
+
+{"operationId":"first-outline-001","sourceMessageIndex":1}
+
+> {%
+    if (response.status === 200) client.global.set("firstOutlineVersion", response.body.version);
+%}
+
+### 7 查看历史；此时仍没有正式采用的大纲
+GET http://localhost:8080/works/{{firstOutlineWorkId}}/outlines
+
+### 可选8：读过大纲后，给出修改意见，下标2，只运行一次
+# 以下沿用V2体验配置。若第6项失败，请停下，不执行后续。
+POST http://localhost:8080/works/{{firstOutlineWorkId}}/conversations/{{firstOutlineConversationId}}/messages
+Content-Type: application/json
+
+{"content":"请把中段追查过程改得更压抑，让他几乎放弃，但保留温暖团圆的结局。只生成新的待审大纲，不要采用。"}
+
+### 可选9：复用原审阅入口，根据意见自动修订；可能先追问
+POST http://localhost:8080/works/{{firstOutlineWorkId}}/conversations/{{firstOutlineConversationId}}/outline-review
+Content-Type: application/json
+
+{"targetOutlineVersion":{{firstOutlineVersion}},"operationId":"first-outline-revise-001","sourceMessageIndex":2}
+
+> {%
+    if (response.status === 200 && response.body.review.changedVersion) {
+        client.global.set("firstOutlineRevisedVersion", response.body.review.changedVersion.version);
+    }
+%}
+
+### 可选10：第9项成功生成、且你已读过满意后，才明确采用，下标3
+# 如果第9项返回追问或错误，先停下处理，不继续执行。
+POST http://localhost:8080/works/{{firstOutlineWorkId}}/conversations/{{firstOutlineConversationId}}/messages
+Content-Type: application/json
+
+{"content":"我已审阅，明确采用刚才生成的这份新大纲。"}
+
+### 可选11：采用你正在看的修订版本
+POST http://localhost:8080/works/{{firstOutlineWorkId}}/conversations/{{firstOutlineConversationId}}/outline-review
+Content-Type: application/json
+
+{"targetOutlineVersion":{{firstOutlineRevisedVersion}},"operationId":"first-outline-adopt-001","sourceMessageIndex":3}
+
+# 502：生成失败或输出没有正常完整结束，没有保存首稿；同ID复用失败，新ID才明确重试。
+# 409：依据已变、已有大纲、来源不再是最后作者消息，或同操作正在进行。
+# 已有大纲请使用审阅／修订入口，不更换ID强行“重新生成第一版”。
+# 会话和操作登记仍在内存中；重启后不会恢复会话或幂等登记。
+# 首稿/完整修订稿使用deepseek.outline-max-output-tokens（默认8192）；截断仍拒绝保存，无自动续写。

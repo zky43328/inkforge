@@ -1,0 +1,1 @@
+{"schemaVersion":"outline-routing-v2","status":"AMBIGUOUS","intents":[{"type":"REQUEST_OUTLINE_REVISION","targetRef":"outline:2","evidence":[{"messageRef":"user:0","quote":"第一版的开头和第二版的结局都要修改。"}]}],"relation":"UNRESOLVED","revisionRequest":"修改第二版的结局。","ambiguityCode":"MULTIPLE_TARGETS","confidence":0.35}

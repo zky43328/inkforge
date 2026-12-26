@@ -1,0 +1,73 @@
+import {spawn,execFileSync} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {setTimeout as delay} from 'node:timers/promises';
+const [origin,output,work,conversation]=process.argv.slice(2);
+fs.mkdirSync(output,{recursive:true});
+const tool=path.resolve('.agents/skills/shinian-studio/scripts/shinian.py');
+const cli=(...args)=>JSON.parse(execFileSync('python',[tool,'--url',origin,...args],{encoding:'utf8',windowsHide:true}));
+const session=path.join(output,'session.json');fs.writeFileSync(session,JSON.stringify({workId:work,conversationId:conversation}));
+let n=0;
+const context=()=>{const file=path.join(output,'context.json');cli('context','--session',session,'--out',file);return {file,data:JSON.parse(fs.readFileSync(file,'utf8'))};};
+const submit=(action,author,opts={})=>{
+  const {file}=context(),id=++n,request=path.join(output,`request-${id}.json`);
+  const text=(name,value)=>{const dest=path.join(output,`${id}-${name}.txt`);fs.writeFileSync(dest,value);return dest;};
+  const args=['prepare','--context',file,'--action',action,'--author-file',text('author',author),'--out',request];
+  for(const name of ['content','title','value'])if(opts[name]!=null)args.push('--'+name+'-file',text(name,opts[name]));
+  for(const name of ['chapter','version','profile','key'])if(opts[name]!=null)args.push('--'+name,String(opts[name]));
+  if(opts.evidence){const e=path.join(output,`${id}-evidence.json`);fs.writeFileSync(e,JSON.stringify(opts.evidence));args.push('--evidence-file',e);}
+  cli(...args);const receipt=cli('send','--request',request);
+  assert.deepEqual(cli('receipt','--request',request),receipt);
+  assert.deepEqual(cli('send','--request',request),receipt);
+  return receipt;
+};
+const chrome=path.join(process.env.ProgramFiles,'Google','Chrome','Application','chrome.exe');
+const profile=path.join(output,'chrome-'+Date.now());
+const browser=spawn(chrome,['--headless=new','--no-first-run','--no-default-browser-check','--disable-background-networking','--remote-debugging-port=0','--remote-allow-origins=*','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'});
+let socket;
+try{
+  const active=path.join(profile,'DevToolsActivePort');for(let i=0;i<150&&!fs.existsSync(active);i++)await delay(50);
+  const [port,url]=fs.readFileSync(active,'utf8').trim().split(/\r?\n/);socket=new WebSocket(`ws://127.0.0.1:${port}${url}`);
+  await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
+  let serial=0;const pending=new Map(),errors=[];
+  socket.onmessage=({data})=>{const message=JSON.parse(data);if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails.text);if(message.id){const p=pending.get(message.id);pending.delete(message.id);message.error?p.reject(new Error(JSON.stringify(message.error))):p.resolve(message.result);}};
+  const cdp=(method,params={},sessionId)=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params,sessionId}));});
+  const {targetId}=await cdp('Target.createTarget',{url:'about:blank'});const {sessionId}=await cdp('Target.attachToTarget',{targetId,flatten:true});
+  await cdp('Runtime.enable',{},sessionId);await cdp('Page.enable',{},sessionId);
+  const evaluate=async expression=>{const r=await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},sessionId);assert.equal(r.exceptionDetails,undefined,JSON.stringify(r.exceptionDetails));return r.result.value;};
+  const wait=async expression=>{for(let i=0;i<180;i++){if(await evaluate(`Boolean(document.body && (${expression}))`))return;await delay(50);}throw new Error('Browser timed out: '+expression+' '+await evaluate('document.body.innerText'));};
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false},sessionId);
+  await cdp('Page.navigate',{url:`${origin}/studio.html?host=codex&workId=${work}&conversationId=${conversation}`},sessionId);
+  await wait("document.body.dataset.ready==='true'");
+  assert.equal(await evaluate("!document.querySelector('#message-form').hidden && !document.querySelector('#model-settings').hidden && !document.querySelector('#message').disabled"),true);
+  assert.equal(await evaluate("new URL(location.href).searchParams.get('host')"),null);
+  submit('DISCUSS','先谈谈寄信人',{content:'寄信人可以是未来的自己，我们先讨论再决定。'});
+  submit('OUTLINE_DRAFT','先给我大纲',{content:'第一章\n- 情节：收到信\n第二章\n- 情节：站台重逢'});
+  await wait("document.querySelector('#outline-content').textContent.includes('收到信')");
+  submit('OUTLINE_ADOPT','采用第一版大纲',{version:1});
+  submit('PLATFORM_SELECT','知乎通用',{profile:'zhihu_yanxuan'});
+  const first=submit('CHAPTER_DRAFT','写第一章',{title:'来信',content:'邮递员翻开信封。',evidence:[{node:1,quote:'邮递员翻开信封'}]});
+  await wait("document.querySelector('#chapter-content').textContent.includes('邮递员翻开信封')");
+  submit('CHAPTER_DRAFT','让开场更紧张',{chapter:first.chapterId,version:1,title:'来信',content:'信封在他的手里微微发抖。',evidence:[{node:1,quote:'信封在他的手里微微发抖'}]});
+  submit('CHAPTER_ADOPT','采用第一章第二版',{chapter:first.chapterId,version:2});
+  const second=submit('CHAPTER_DRAFT','续写第二章',{title:'站台',content:'她站在站台尽头。',evidence:[{node:2,quote:'她站在站台尽头'}]});
+  submit('CHAPTER_ADOPT','采用第二章第一版',{chapter:second.chapterId,version:1});
+  await wait("document.querySelector('#chapter-content').textContent.includes('她站在站台尽头')");
+  await evaluate("document.querySelector('#outline-tab').click();document.querySelector('#plot-progress').open=true");
+  assert.match(await evaluate("document.querySelector('#plot-summary').textContent"),/2 \/ 2/);
+  for(const format of ['md','txt']){const out=path.join(output,'novel.'+format);cli('export','--session',session,'--format',format,'--out',out);const text=fs.readFileSync(out,'utf8');assert.match(text,/信封在他的手里微微发抖[\s\S]*她站在站台尽头/);assert.doesNotMatch(text,/邮递员翻开信封/);}
+  submit('CHAPTER_RESTORE','恢复第一章第一版供审阅',{chapter:first.chapterId,version:1});
+  await wait("document.querySelector('#chapter-content').textContent.includes('邮递员翻开信封') && document.querySelector('#chapter-version').options.length===3");
+  assert.match(await evaluate("document.querySelector('#chapter-status').textContent"),/待审阅/);
+  const saved=context().data;
+  assert.equal(saved.messages.length,20);assert.equal(saved.chapters.chapters[0].acceptedVersion,2);assert.equal(saved.chapters.chapters[0].pendingVersion,3);
+  await cdp('Page.reload',{},sessionId);await wait("document.body.dataset.ready==='true'");
+  assert.equal(context().data.messages.length,20);
+  assert.deepEqual(errors,[]);
+  const screenshot=await cdp('Page.captureScreenshot',{format:'png'},sessionId);fs.writeFileSync(path.join(output,'host-workflow.png'),Buffer.from(screenshot.data,'base64'));
+  // Check resumable creation separately; never duplicate a known work or conversation.
+  const idea=path.join(output,'idea.txt'),created=path.join(output,'created.json');fs.writeFileSync(idea,'虚构验收：雨中的灯塔');
+  assert.deepEqual(cli('create','--idea-file',idea,'--session',created),cli('create','--idea-file',idea,'--session',created));
+  console.log('PASS Python + Chrome: create, discuss, outline, adopt, platform, chapter, revise, adopt, continue, evidence progress, export, history restore, polling, reload, exact receipts and replay; no model calls.');
+}finally{if(socket)socket.close();browser.kill();}

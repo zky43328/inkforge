@@ -1,0 +1,113 @@
+# L11c：在独立快照体验实例逐项执行，全部请求均不调用模型。
+# 加载新代码需自行重启体验后端，助手不会重启。重启后作品／会话ID需重建。
+# 第3—5项是人工测试夹具，不代表自动替作者采用。
+@baseUrl = http://localhost:8080
+
+### 1 创建作品
+POST {{baseUrl}}/works
+Content-Type: application/json
+
+{"idea":"邮递员收到未来来信，寻找亲人的悬疑短篇。"}
+
+> {%
+    client.test("作品创建", function () { client.assert(response.status === 201); });
+    if (response.status === 201) client.global.set("publicationCWork", response.body.id);
+%}
+
+### 2 创建会话；复制输出的完整http链接到浏览器，不要双击本地HTML
+POST {{baseUrl}}/works/{{publicationCWork}}/conversations
+
+> {%
+    if (response.status === 201) {
+        client.global.set("publicationCConversation", response.body.id);
+        client.log("打开页面（自定义端口请相应修改）：http://localhost:8080/publication-setup.html?workId="
+            + client.global.get("publicationCWork") + "&conversationId=" + response.body.id);
+    }
+%}
+
+### 3 创建夹具来源，下标0，仅运行一次
+POST {{baseUrl}}/works/{{publicationCWork}}/conversations/{{publicationCConversation}}/messages
+Content-Type: application/json
+
+{"content":"测试大纲：邮递员收到未来来信，经历误会后找到亲人。"}
+
+### 4 待审大纲
+POST {{baseUrl}}/works/{{publicationCWork}}/outlines
+Content-Type: application/json
+
+{"content":"第一幕收到未来来信，第二幕误会亲人离世，第三幕解开谜团并重逢。","sourceMessageIndex":0}
+
+### 5 明确采用，JSON形状仍是OutlineVersion，Link头指向准备查询
+POST {{baseUrl}}/works/{{publicationCWork}}/outlines/1/accept
+
+> {%
+    client.test("采用与导航", function () {
+        client.assert(response.body.status === "ACCEPTED");
+        client.assert(response.headers.valueOf("Link").indexOf("publication-setup") >= 0);
+    });
+%}
+
+### 6 读取准备依据；此时也可以打开第2项输出的页面，用选项完成选择
+GET {{baseUrl}}/works/{{publicationCWork}}/conversations/{{publicationCConversation}}/publication-setup
+
+> {%
+    if (response.status === 200) {
+        client.global.set("publicationCOutline", response.body.basis.acceptedOutlineVersion);
+        client.global.set("publicationCRequirements", response.body.basis.requirementVersion);
+        client.global.set("publicationCRevision", response.body.basis.selectionRevision);
+    }
+%}
+
+### 7 点选女频；若已在页面选择，先重新运行第6项
+POST {{baseUrl}}/works/{{publicationCWork}}/conversations/{{publicationCConversation}}/publication-selections
+Content-Type: application/json
+
+{"operationId":"context-choice-001","expectedOutlineVersion":{{publicationCOutline}},"expectedRequirementVersion":{{publicationCRequirements}},"expectedSelectionRevision":{{publicationCRevision}},"input":{"type":"OPTION","profileId":"zhihu_yanxuan_female"}}
+
+### 8 只读完整预览，PREPARED，唯一Skill两个文件；不会写消息或正文
+# 开发接口含完整Skill方法与格式参考，产品页面只显示准备摘要。
+GET {{baseUrl}}/works/{{publicationCWork}}/conversations/{{publicationCConversation}}/writing-context
+
+> {%
+    client.test("正文输入已准备", function () {
+        client.assert(response.status === 200);
+        client.assert(response.body.stage === "PREPARED");
+        client.assert(response.body.outline.version === 1);
+        client.assert(response.body.skill.skillId === "zhihu-yanxuan-female");
+        client.assert(response.body.skill.resources.length === 2);
+    });
+%}
+
+### 9 查询原操作
+GET {{baseUrl}}/works/{{publicationCWork}}/conversations/{{publicationCConversation}}/publication-selection-operations/context-choice-001
+
+### 10 创建第2版待审稿
+POST {{baseUrl}}/works/{{publicationCWork}}/outlines
+Content-Type: application/json
+
+{"content":"第二版：将第二幕误会改为冒险，结局仍为重逢。","sourceMessageIndex":0}
+
+### 11 acceptedOutlineVersion仍1，pendingOutlineVersion为2
+GET {{baseUrl}}/works/{{publicationCWork}}/conversations/{{publicationCConversation}}/publication-setup
+
+### 12 输入仍使用第1版ACCEPTED
+GET {{baseUrl}}/works/{{publicationCWork}}/conversations/{{publicationCConversation}}/writing-context
+
+### 13 明确采用第2版，保留平台选择
+POST {{baseUrl}}/works/{{publicationCWork}}/outlines/2/accept
+
+### 14 新输入outline.version=2；平台revision仍1（未在页面切换时）
+GET {{baseUrl}}/works/{{publicationCWork}}/conversations/{{publicationCConversation}}/writing-context
+
+> {%
+    client.test("采用新稿后重新准备", function () {
+        client.assert(response.body.outline.version === 2);
+        client.assert(response.body.selection.profileId === "zhihu_yanxuan_female");
+    });
+%}
+
+### 15 旧回执仍为首次选择事实，不能作为当前准备状态
+GET {{baseUrl}}/works/{{publicationCWork}}/conversations/{{publicationCConversation}}/publication-selection-operations/context-choice-001
+
+# 自然语言页面会调用模型。本文件仅明确OPTION；MESSAGE手动样例见publication-language.http。
+# 会话审阅实际采用成功时nextStep含setupUrl／experienceUrl；直接采用只给作品准备Link。

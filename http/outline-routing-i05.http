@@ -1,0 +1,32 @@
+# I05 查询／导出／离线回放。下面的请求本身不调用模型，不采用或修订稿件。
+# 真实轨迹先来自 I04 V2 带身份的审阅；其模型调用仍需显式配置和付费。
+# 演示回放无需 API Key，也不需要任何已创建的作品；本地后端启动即可。
+
+### 1 直接回放手工演示样本：预期 200、matchesRecorded=true、executionReplayed=false
+POST http://localhost:8080/outline-routing-replay
+Content-Type: application/json
+
+< ../src/test/resources/outline-routing-replay-demo.json
+
+### 2 查询 I04 初始操作轨迹：先执行 I04 的 review-001，或替换下面的 operationId
+GET http://localhost:8080/works/{{i04WorkId}}/conversations/{{i04ConversationId}}/outline-routing-operations/i04-review-001/trace
+
+> {%
+    if (response.status === 200) client.global.set("i05TraceId", response.body.traceId);
+%}
+
+### 3 按 traceId 读取完整事实，包括原输入与实际执行结果
+GET http://localhost:8080/works/{{i04WorkId}}/conversations/{{i04ConversationId}}/outline-routing-traces/{{i05TraceId}}
+
+### 4 显式导出指定样本：响应 attachment；手动保存到 target/routing-sample.json 后运行下一项
+# RUNNING 时预期 409，待操作结束后再导出。不自动遍历或保存全部轨迹。
+GET http://localhost:8080/works/{{i04WorkId}}/conversations/{{i04ConversationId}}/outline-routing-traces/{{i05TraceId}}/sample
+
+### 5 回放自行导出的样本：先存在该本地文件；重启后也不需要恢复原作品
+POST http://localhost:8080/outline-routing-replay
+Content-Type: application/json
+
+< ../target/routing-sample.json
+
+### 6 当前会话保留操作的汇总：不是全部 HTTP 请求或真实模型准确率
+GET http://localhost:8080/works/{{i04WorkId}}/conversations/{{i04ConversationId}}/outline-routing-summary
