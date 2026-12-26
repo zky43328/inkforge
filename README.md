@@ -1,4 +1,4 @@
-# 拾念 Shinian · 本地 AI 短篇小说创作工作台
+# InkForge · 拾念 AI 短篇创作工作台
 
 <p>
   <img alt="Java" src="https://img.shields.io/badge/Java-17-orange">

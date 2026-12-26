@@ -11,8 +11,8 @@
     <groupId>com</groupId>
     <artifactId>shinian-java</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>shinian-java</name>
-    <description>shinian-java</description>
+    <name>InkForge</name>
+    <description>InkForge - 拾念 AI 短篇创作工作台</description>
     <url/>
     <licenses>
         <license/>
