@@ -1,0 +1,38 @@
+# InkForge 一键运行：MySQL + 应用
+# 用法：docker compose up --build
+# 界面：http://localhost:8081/studio.html
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: shinian
+      MYSQL_USER: shinian
+      MYSQL_PASSWORD: shinian
+    ports:
+      # 宿主机 3307 -> 容器 3306，避免与本地已装的 MySQL(3306) 冲突
+      - "3307:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: mysql
+      SHINIAN_DB_URL: "jdbc:mysql://mysql:3306/shinian?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=utf8"
+      SHINIAN_DB_USER: shinian
+      SHINIAN_DB_PASSWORD: shinian
+    ports:
+      # 宿主机 8081 -> 容器 8080
+      - "8081:8080"
+
+volumes:
+  mysql-data:

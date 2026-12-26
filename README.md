@@ -88,6 +88,18 @@ java -jar target/shinian-java-0.0.1-SNAPSHOT.jar --spring.profiles.active=mysql 
 
 打开 <http://127.0.0.1:8081/studio.html>。
 
+### 方式 C：Docker 一键运行（推荐给面试官）
+
+无需本地装 JDK / MySQL，一条命令起「MySQL + 应用」：
+
+```bash
+docker compose up --build
+```
+
+打开 <http://localhost:8081/studio.html>（应用容器内 8080 → 宿主机 8081；MySQL 容器内 3306 → 宿主机 3307，避免与本地已装 MySQL 冲突）。首次构建会下载镜像并编译，稍等片刻。
+
+停止：`docker compose down`（数据保留在 `mysql-data` 卷；`docker compose down -v` 连数据一起清空）。
+
 ## ✅ 测试与质量
 
 ```bash
