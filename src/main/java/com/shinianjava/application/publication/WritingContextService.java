@@ -43,7 +43,7 @@ public final class WritingContextService {
                 var messages = conversations.getMessages(work, conversation);
                 return conversations.commitIfMessagesUnchanged(work, conversation, messages, () -> {
                     // Same lock as snapshot writes; both the check and any short commit stay protected.
-                    synchronized (snapshots) {
+                    synchronized (snapshots.snapshotLock()) {
                         var outline = snapshots.getCurrentAcceptedOutline(work);
                         if (outline == null) throw new PublicationFailure(409, "OUTLINE_REQUIRED", "PREPARE");
                         var selected = snapshots.getCurrentPlatformSelection(work);

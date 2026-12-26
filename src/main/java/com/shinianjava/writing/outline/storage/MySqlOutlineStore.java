@@ -15,7 +15,7 @@ import java.util.*;
 import java.util.function.Supplier;
 import tools.jackson.databind.ObjectMapper;
 @Service @Profile("mysql")
-public class MySqlOutlineStore {
+public class MySqlOutlineStore implements OutlineRepository {
     private final OutlineMapper mapper;
     private final PlatformMapper platforms;
     private final RequirementMapper requirements;
@@ -64,4 +64,9 @@ public class MySqlOutlineStore {
         platforms.insert(new PlatformMapper.Row(work,proposed.revision(),proposed.platformId(),proposed.profileId(),proposed.acceptedOutlineVersion(),proposed.requirementVersion(),s.mode(),s.conversationId(),s.sourceMessageIndex(),s.operationId(),json.writeValueAsString(proposed.skill())));
         platforms.moveHead(work,proposed.revision());works.touch(work);journal.effect();return proposed;
     });}
+
+    @Override public void requireUnchanged(String work,List<OutlineVersion> expected){guard(work,expected,()->null);}
+    @Override public OutlineVersion createIfUnchanged(String work,List<OutlineVersion> expected,String content,int source){return guard(work,expected,()->create(work,content,source));}
+    @Override public OutlineVersion acceptIfUnchanged(String work,List<OutlineVersion> expected,int version){return guard(work,expected,()->accept(work,version));}
+    @Override public PlatformSelection selectIfUnchanged(String work,List<OutlineVersion> expected,long revision,PlatformSelection proposed){return select(work,expected,revision,proposed);}
 }
