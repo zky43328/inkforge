@@ -58,6 +58,8 @@ flowchart TD
 | 前端 | 纯 HTML + 原生 JS（无框架），`src/main/resources/static/` |
 | 测试 | JUnit 5 + MockMvc + 大量集成测试；JaCoCo 覆盖率（CI） |
 
+> 🧩 LLM 接入为**自研的轻量客户端**（`llm` 包：直接实现 OpenAI Chat Completions 协议 + 工具调用循环，含凭据校验 / 超时 / 日志脱敏），思路对标 **langchain4j** 的 `ChatModel / Tool / Memory` 抽象，但不引入框架以便完全掌控与离线测试。
+
 > 💡 前端刻意采用**纯原生 HTML/JS（不上 React/Vue）**：把工程重心放在后端的意图路由、一致性与仓储化，前端只求轻量、零构建、可直接运行——这是一种取舍，而非能力边界。
 
 ## 🚀 快速开始
