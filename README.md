@@ -4,7 +4,7 @@
   <img alt="Java" src="https://img.shields.io/badge/Java-17-orange">
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F">
   <img alt="Tests" src="https://img.shields.io/badge/tests-1164%20passing-brightgreen">
-  <img alt="CI" src="https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg">
+  <img alt="CI" src="https://github.com/zky43328/inkforge/actions/workflows/ci.yml/badge.svg">
   <img alt="Coverage" src="https://img.shields.io/badge/coverage-82%25%20(line)-brightgreen">
 </p>
 
