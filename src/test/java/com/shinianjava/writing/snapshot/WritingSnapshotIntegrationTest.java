@@ -1,13 +1,8 @@
 package com.shinianjava.writing.snapshot;
 
-import com.shinianjava.writing.candidate.CandidateStatus;
-import com.shinianjava.writing.story.Story;
-import com.shinianjava.writing.candidate.StoryCandidate;
-import com.shinianjava.writing.work.Work;
 import com.shinianjava.writing.outline.OutlineVersionStatus;
-import com.shinianjava.writing.candidate.CandidateService;
 import com.shinianjava.writing.outline.OutlineVersionService;
-import com.shinianjava.writing.story.StoryService;
+import com.shinianjava.writing.work.Work;
 import com.shinianjava.writing.work.WorkService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +15,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+/** 快照持久化集成测试（大纲历史）。旧 story/candidate 练习链路已下线，此处仅保留大纲快照覆盖。 */
 @SpringBootTest
 class WritingSnapshotIntegrationTest {
 
@@ -40,43 +36,10 @@ class WritingSnapshotIntegrationTest {
     }
 
     @Autowired
-    private StoryService storyService;
-
-    @Autowired
-    private CandidateService candidateService;
-
-    @Autowired
     private WorkService workService;
 
     @Autowired
     private OutlineVersionService outlineVersionService;
-
-    @Test
-    void springServicesPersistStoryAndCandidateTogether() throws Exception {
-        Story story = storyService.create("集成测试作品", "第一版正文");
-        StoryCandidate candidate = candidateService.create(
-                story.id(), "候选标题", "候选正文");
-
-        StoryCandidate accepted = candidateService.accept(candidate.id());
-
-        WritingSnapshot persisted =
-                new FileWritingSnapshotStore(SNAPSHOT_FILE.toString()).load();
-
-        assertEquals("候选正文",
-                persisted.storyDate().stories().get(story.id()).content());
-        assertEquals(CandidateStatus.ACCEPTED,
-                accepted.status());
-        assertEquals(CandidateStatus.ACCEPTED,
-                persisted.candidates().get(candidate.id()).status());
-
-        WritingSnapshotService reloaded = new WritingSnapshotService(
-                new FileWritingSnapshotStore(SNAPSHOT_FILE.toString()));
-
-        assertEquals("候选正文",
-                reloaded.current().storyDate().stories().get(story.id()).content());
-        assertEquals(CandidateStatus.ACCEPTED,
-                reloaded.current().candidates().get(candidate.id()).status());
-    }
 
     @Test
     void springServicesPersistOutlineHistoryInTheSameSnapshot() throws Exception {
