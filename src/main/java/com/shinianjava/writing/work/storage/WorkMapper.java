@@ -14,4 +14,5 @@ public interface WorkMapper {
     void insertHead(@Param("id") String id);
     String lock(@Param("id") String id);
     void touch(@Param("id") String id);
+    void softDelete(@Param("id") String id);
 }

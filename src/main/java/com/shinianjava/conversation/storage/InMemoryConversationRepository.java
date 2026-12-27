@@ -54,6 +54,9 @@ public class InMemoryConversationRepository implements ConversationRepository {
 
     @Override
     public synchronized Conversation find(String workId, String conversationId) {
+        if (workService.getById(workId) == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在");
+        }
         Conversation conversation = conversations.get(conversationId);
         if (conversation == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "会话不存在");

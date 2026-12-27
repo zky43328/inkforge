@@ -20,6 +20,7 @@ public class MySqlConversationStore implements ConversationRepository {
     private MySqlOperationJournal journal;
     public MySqlConversationStore(ConversationMapper mapper,WorkMapper works,MySqlCommitBoundary boundary){this.mapper=mapper;this.works=works;this.boundary=boundary;}
     public Conversation find(String work,String conversation){
+        if(works.get(work)==null)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"作品不存在");
         var value=mapper.find(work,conversation);
         if(value==null)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"会话不存在或不属于当前作品");
         return value;

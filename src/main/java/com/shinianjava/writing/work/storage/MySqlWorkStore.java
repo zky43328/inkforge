@@ -17,4 +17,5 @@ public class MySqlWorkStore implements WorkRepository {
         mapper.insert(work);mapper.insertInitialRequirements(work.id());mapper.insertHead(work.id());
         return work;
     }
+    public void delete(String id){ mapper.softDelete(id); }
 }

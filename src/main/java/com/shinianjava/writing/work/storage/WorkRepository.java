@@ -17,4 +17,7 @@ public interface WorkRepository {
     List<Work> list();
 
     Work create(String idea);
+
+    /** 软删除作品。 */
+    void delete(String id);
 }
