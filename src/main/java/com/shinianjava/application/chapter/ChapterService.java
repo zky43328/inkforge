@@ -68,14 +68,8 @@ public final class ChapterService {
         var outlineBasis=outlines.freezeReview(work);
         if(outlineBasis.pendingTarget()!=null||outlineBasis.target()==null||outlineBasis.target().version()!=input.context().outline().version())throw conflict("大纲依据已变化");
         var decision=model.interpret(input);
-        if(decision==null||decision.action()==null||decision.quote()==null||decision.quote().isBlank()
-                ||!input.messages().get(command.sourceMessageIndex()).content().contains(decision.quote()))throw conflict("章节动作缺少当前作者来源");
-        boolean mutation=decision.action()!=ChapterModel.Action.DISCUSS&&decision.action()!=ChapterModel.Action.CLARIFY;
-        boolean mixed=mutation && (decision.hasConditions()||decision.explicitAdoption()&&decision.hasRevisionRequest()
-                ||decision.action()!=ChapterModel.Action.ADOPT&&decision.explicitAdoption()
-                ||decision.action()!=ChapterModel.Action.REVISE&&decision.hasRevisionRequest());
-        if(mixed || decision.action()==ChapterModel.Action.ADOPT&&!decision.explicitAdoption()
-                ||decision.action()==ChapterModel.Action.REVISE&&!decision.hasRevisionRequest())
+        requireDecisionGroundedInSource(input,command,decision);
+        if(isAmbiguousDecision(decision))
             decision=new ChapterModel.Decision(ChapterModel.Action.CLARIFY,decision.quote(),"你希望先修改还是采用当前已展示的章节？请先明确一项；修改稿会再次供你审阅。",false,false,false,null);
         var doc=input.library().find(input.displayed().chapterId());
         var selected=doc==null?null:doc.find(input.displayed().version());
@@ -170,6 +164,27 @@ public final class ChapterService {
     private Result replyAndReceipt(String work,String conversation,ChapterModel.Input input,String reply){
         chats.addAssistantMessage(work,conversation,input.messages().size(),reply);
         return journal.checkpoint(new Result("COMPLETED",store.read(work),reply));
+    }
+    /** 章节动作必须能锚定到“当前最后一条作者消息”里出现过的原文引用，否则视为无来源。 */
+    private static void requireDecisionGroundedInSource(ChapterModel.Input input,Command command,ChapterModel.Decision decision){
+        if(decision==null||decision.action()==null||decision.quote()==null||decision.quote().isBlank()
+                ||!input.messages().get(command.sourceMessageIndex()).content().contains(decision.quote()))
+            throw conflict("章节动作缺少当前作者来源");
+    }
+    /**
+     * 判定模型的章节决策是否“含糊或自相矛盾”，需要先向作者澄清：
+     * 既要修改又要采用、或采用时没有显式采用信号、或修改时没有修改请求等。
+     */
+    private static boolean isAmbiguousDecision(ChapterModel.Decision decision){
+        var action=decision.action();
+        boolean mutation=action!=ChapterModel.Action.DISCUSS&&action!=ChapterModel.Action.CLARIFY;
+        boolean conflictingRequest=decision.hasConditions()
+                ||(decision.explicitAdoption()&&decision.hasRevisionRequest())
+                ||(action!=ChapterModel.Action.ADOPT&&decision.explicitAdoption())
+                ||(action!=ChapterModel.Action.REVISE&&decision.hasRevisionRequest());
+        boolean adoptionWithoutExplicit=action==ChapterModel.Action.ADOPT&&!decision.explicitAdoption();
+        boolean revisionWithoutRequest=action==ChapterModel.Action.REVISE&&!decision.hasRevisionRequest();
+        return (mutation&&conflictingRequest)||adoptionWithoutExplicit||revisionWithoutRequest;
     }
     private static ResponseStatusException conflict(String text){return new ResponseStatusException(HttpStatus.CONFLICT,text);}
 }
