@@ -44,3 +44,6 @@ build/
 /.security/
 /.operit/
 /.agents/
+
+# 个人面试准备资料（本地私有，不推送到公开仓库）
+/interview/
