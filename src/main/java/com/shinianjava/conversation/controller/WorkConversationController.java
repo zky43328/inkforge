@@ -5,6 +5,7 @@ import com.shinianjava.conversation.dto.CreateMessageRequest;
 import com.shinianjava.conversation.model.ChatMessage;
 import com.shinianjava.conversation.service.WorkConversationService;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,5 +51,12 @@ public class WorkConversationController {
     public List<ChatMessage> getMessages(@PathVariable("workId") String workId,
                                          @PathVariable("conversationId") String conversationId) {
         return conversationService.getMessages(workId, conversationId);
+    }
+
+    @DeleteMapping("/works/{workId}/conversations/{conversationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable("workId") String workId,
+                       @PathVariable("conversationId") String conversationId) {
+        conversationService.delete(workId, conversationId);
     }
 }

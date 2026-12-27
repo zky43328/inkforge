@@ -51,6 +51,10 @@ public class WorkConversationService {
         return repository.find(workId, conversationId);
     }
 
+    public void delete(String workId, String conversationId) {
+        repository.delete(workId, conversationId);
+    }
+
     public ChatMessage addUserMessage(String workId, String conversationId, String content) {
         return repository.addUserMessage(workId, conversationId, content);
     }

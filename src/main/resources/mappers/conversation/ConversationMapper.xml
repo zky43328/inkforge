@@ -3,11 +3,12 @@
 <mapper namespace="com.shinianjava.conversation.storage.ConversationMapper">
   <resultMap id="conversation" type="com.shinianjava.conversation.model.Conversation"><constructor><idArg column="id" javaType="java.lang.String"/><arg column="work_id" javaType="java.lang.String"/></constructor></resultMap>
   <resultMap id="message" type="com.shinianjava.conversation.model.ChatMessage"><constructor><arg column="role" javaType="java.lang.String"/><arg column="content" javaType="java.lang.String"/></constructor></resultMap>
-  <select id="find" resultMap="conversation">SELECT id,work_id FROM conversations WHERE work_id=#{work} AND id=#{conversation}</select>
-  <select id="list" resultMap="conversation">SELECT id,work_id FROM conversations WHERE work_id=#{work} ORDER BY created_at,id</select>
+  <select id="find" resultMap="conversation">SELECT id,work_id FROM conversations WHERE work_id=#{work} AND id=#{conversation} AND deleted_at IS NULL</select>
+  <select id="list" resultMap="conversation">SELECT id,work_id FROM conversations WHERE work_id=#{work} AND deleted_at IS NULL ORDER BY created_at,id</select>
   <insert id="insert">INSERT INTO conversations(work_id,id,created_at,updated_at) VALUES(#{work},#{conversation},UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))</insert>
-  <select id="lockCount" resultType="int">SELECT message_count FROM conversations WHERE work_id=#{work} AND id=#{conversation} FOR UPDATE</select>
+  <select id="lockCount" resultType="int">SELECT message_count FROM conversations WHERE work_id=#{work} AND id=#{conversation} AND deleted_at IS NULL FOR UPDATE</select>
   <select id="messages" resultMap="message">SELECT role,content FROM conversation_messages WHERE work_id=#{work} AND conversation_id=#{conversation} ORDER BY message_index</select>
   <insert id="append">INSERT INTO conversation_messages(work_id,conversation_id,message_index,role,content,created_at) VALUES(#{work},#{conversation},#{index},#{role},#{content},UTC_TIMESTAMP(6))</insert>
   <update id="increaseCount">UPDATE conversations SET message_count=message_count+1,updated_at=UTC_TIMESTAMP(6) WHERE work_id=#{work} AND id=#{conversation}</update>
+  <update id="softDelete">UPDATE conversations SET deleted_at=UTC_TIMESTAMP(6) WHERE work_id=#{work} AND id=#{conversation} AND deleted_at IS NULL</update>
 </mapper>

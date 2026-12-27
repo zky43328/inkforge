@@ -26,4 +26,7 @@ public interface ConversationRepository {
 
     <T> T guardMessages(String workId, String conversationId, List<ChatMessage> expectedMessages,
                         Integer sourceMessageIndex, Supplier<T> commit);
+
+    /** 软删除会话。 */
+    void delete(String workId, String conversationId);
 }

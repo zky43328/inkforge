@@ -48,6 +48,7 @@ public class MySqlConversationStore implements ConversationRepository {
             return com.shinianjava.application.persistence.DatabaseSourceScope.with(work,conversation,commit);
         });
     }
+    @Override public void delete(String work,String conversation){ find(work,conversation); mapper.softDelete(work,conversation); }
     @Override public ChatMessage addUserMessage(String work,String conversation,String content){return append(work,conversation,null,"user",content);}
     @Override public ChatMessage addAssistantMessage(String work,String conversation,int expectedMessageCount,String content){return append(work,conversation,expectedMessageCount,"assistant",content);}
     @Override public <T>T guardMessages(String work,String conversation,List<ChatMessage> expected,Integer source,Supplier<T> commit){return guard(work,conversation,expected,source,commit);}

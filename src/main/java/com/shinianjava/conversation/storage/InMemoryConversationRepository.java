@@ -11,13 +11,15 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * 文件模式（无数据库）下的会话仓储：与原 {@code WorkConversationService} 内的内存 Map 行为一致。
+ * 文件模式（无数据库）下的会话仓储：内存实现，支持会话软删除（deleted 集合标记，find/list 过滤）。
  * MySQL profile 下不注册，改由 {@link MySqlConversationStore} 提供实现。
  */
 @Service
@@ -27,6 +29,7 @@ public class InMemoryConversationRepository implements ConversationRepository {
     private final WorkService workService;
     private final Map<String, Conversation> conversations = new HashMap<>();
     private final Map<String, List<ChatMessage>> messagesByConversation = new HashMap<>();
+    private final Set<String> deleted = new HashSet<>();
 
     public InMemoryConversationRepository(WorkService workService) {
         this.workService = workService;
@@ -48,7 +51,8 @@ public class InMemoryConversationRepository implements ConversationRepository {
         if (workService.getById(workId) == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在");
         }
-        return conversations.values().stream().filter(value -> value.workId().equals(workId))
+        return conversations.values().stream()
+                .filter(value -> value.workId().equals(workId) && !deleted.contains(value.id()))
                 .sorted(Comparator.comparing(Conversation::id)).toList();
     }
 
@@ -56,6 +60,9 @@ public class InMemoryConversationRepository implements ConversationRepository {
     public synchronized Conversation find(String workId, String conversationId) {
         if (workService.getById(workId) == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "作品不存在");
+        }
+        if (deleted.contains(conversationId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "会话不存在");
         }
         Conversation conversation = conversations.get(conversationId);
         if (conversation == null) {
@@ -65,6 +72,12 @@ public class InMemoryConversationRepository implements ConversationRepository {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无权访问该会话");
         }
         return conversation;
+    }
+
+    @Override
+    public synchronized void delete(String workId, String conversationId) {
+        find(workId, conversationId); // 校验存在与归属（已删/不存在 → 404）
+        deleted.add(conversationId);
     }
 
     @Override

@@ -12,4 +12,5 @@ public interface ConversationMapper {
     List<ChatMessage> messages(@Param("work") String work,@Param("conversation") String conversation);
     void append(@Param("work") String work,@Param("conversation") String conversation,@Param("index") int index,@Param("role") String role,@Param("content") String content);
     void increaseCount(@Param("work") String work,@Param("conversation") String conversation);
+    void softDelete(@Param("work") String work,@Param("conversation") String conversation);
 }
