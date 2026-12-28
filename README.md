@@ -3,14 +3,14 @@
 <p>
   <img alt="Java" src="https://img.shields.io/badge/Java-17-orange">
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1164%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1162%20passing-brightgreen">
   <img alt="CI" src="https://github.com/zky43328/inkforge/actions/workflows/ci.yml/badge.svg">
   <img alt="Coverage" src="https://img.shields.io/badge/coverage-82%25%20(line)-brightgreen">
 </p>
 
 > 一个**本地单作者**的 AI 短篇小说创作工作台：作者在网页里讨论灵感、审阅/修改大纲、按平台写作规范逐章生成并采用正文，最后组合成全文导出 Markdown / TXT。后端 Spring Boot 单体，AI 能力由 DeepSeek / 任意 OpenAI Chat Completions 兼容模型驱动。
 
-> 界面与后端全部本地运行，数据可存文件（零配置体验）或 MySQL（完整功能），**不依赖任何云服务**。
+> 界面与后端全部本地运行，**不依赖任何云服务**。文件模式可零配置体验（作品/会话为内存态、重启丢失，仅大纲快照落盘）；要完整功能与持久化请用 MySQL 模式。
 
 ---
 
@@ -54,7 +54,7 @@ flowchart TD
 | 层面 | 选型 |
 | --- | --- |
 | 语言 / 框架 | Java 17 · Spring Boot 4.2（Web MVC 单体） |
-| 持久化 | MyBatis + MySQL + Flyway（`V001`~`V009` 版本化迁移）；文件模式用 JSON 快照 |
+| 持久化 | MyBatis + MySQL + Flyway（`V001`~`V011` 版本化迁移）；文件模式：作品/会话为内存态、大纲等快照落 `writing-snapshot.json` |
 | 大模型 | DeepSeek / 任意 OpenAI Chat Completions 兼容接口（含工具调用） |
 | 前端 | 纯 HTML + 原生 JS（无框架），`src/main/resources/static/` |
 | 测试 | JUnit 5 + MockMvc + 大量集成测试；JaCoCo 覆盖率（CI） |
@@ -67,7 +67,7 @@ flowchart TD
 
 ### 方式 A：文件模式（零配置，推荐先体验）
 
-不需要数据库，直接启动，数据存到 `data/writing-snapshot.json`。
+不需要数据库，直接启动。**注意：文件模式是"体验 / 演示"用——作品、会话与消息保存在内存，重启后丢失**；只有大纲等写作快照会落到 `data/writing-snapshot.json`。要持久保存请用下面的 MySQL 模式。
 
 ```bash
 # 需要 JDK 17+
@@ -76,7 +76,7 @@ flowchart TD
 
 打开 <http://localhost:8080/studio.html>。在「模型设置」里填入你自己的模型 API Key 后即可真实生成；只看界面/走流程则无需 Key。
 
-> 文件模式只支持大纲主流程；正文 / 章节 / 记忆等完整功能需 MySQL 模式。
+> 文件模式仅覆盖大纲主流程，且作品 / 会话不持久（重启丢失）；正文 / 章节 / 记忆、软删除等完整功能与持久化请用 MySQL 模式。
 
 ### 方式 B：MySQL 模式（完整功能）
 
@@ -112,8 +112,8 @@ docker compose up --build
 ./mvnw -Pcoverage test    # 额外生成 JaCoCo 覆盖率报告 -> target/site/jacoco/index.html
 ```
 
-- **1164** 个测试（单元 + HTTP + 文件/MySQL 集成），离线运行、真实模型调用为 0。
-- 覆盖率（JaCoCo）：**行 82.2% / 分支 60.7%**（`mvn -Pcoverage test` 生成）。
+- **1162** 个测试（单元 + HTTP + 文件/MySQL 集成），离线运行、真实模型调用为 0。
+- 覆盖率（JaCoCo）：约 **行 82%**（`mvn -Pcoverage test` 实时生成报告到 `target/site/jacoco`）。
 - CI：GitHub Actions（`.github/workflows/ci.yml`）在 JDK 17 上跑全量测试并上传覆盖率报告。
 
 ## 📁 项目结构（顶层包）
