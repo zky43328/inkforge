@@ -18,6 +18,7 @@ import java.util.UUID;
  */
 @Service
 @Profile("!mysql")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "storage.persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryWorkRepository implements WorkRepository {
 
     private final Map<String, Work> works = new HashMap<>();

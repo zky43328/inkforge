@@ -24,6 +24,7 @@ import java.util.function.Supplier;
  */
 @Service
 @Profile("!mysql")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "storage.persistence", havingValue = "memory", matchIfMissing = true)
 public class InMemoryConversationRepository implements ConversationRepository {
 
     private final WorkService workService;

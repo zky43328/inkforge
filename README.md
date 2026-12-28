@@ -67,7 +67,7 @@ flowchart TD
 
 ### 方式 A：文件模式（零配置，推荐先体验）
 
-不需要数据库，直接启动。**注意：文件模式是"体验 / 演示"用——作品、会话与消息保存在内存，重启后丢失**；只有大纲等写作快照会落到 `data/writing-snapshot.json`。要持久保存请用下面的 MySQL 模式。
+不需要数据库，直接启动。**注意：文件模式默认是"体验 / 演示"用——作品、会话与消息保存在内存，重启后丢失**；如需**重启不丢**，在 `application.yaml` 设 `storage.persistence: file`（作品/会话落 `data/works.json` / `data/conversations.json`），或直接用下面的 MySQL 模式。
 
 ```bash
 # 需要 JDK 17+

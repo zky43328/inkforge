@@ -19,7 +19,12 @@ deepseek:
     schema-version: v1
 
 storage:
+  # 文件模式持久化：memory（默认）= 作品/会话在内存、仅大纲快照落盘、重启丢失；
+  # 设 file = 作品/会话也落盘到下面两个文件，重启不丢（需 storage.persistence=file）。
+  persistence: memory
   snapshot-file: data/writing-snapshot.json
+  works-file: data/works.json
+  conversations-file: data/conversations.json
 
 # OpenAI Chat Completions compatible endpoint. Runtime changes are available in the studio's model settings.
 # Defaults fall back to the historical DeepSeek settings above; no API key is stored here.
