@@ -60,4 +60,18 @@ class StudioTurnResourcesTest {
         assertTrue(modelJson(r, StudioTurnResources.Purpose.OUTLINE_GENERATION).contains("\"u\""));
         assertTrue(modelJson(r, StudioTurnResources.Purpose.CHAPTER_GENERATION).contains("\"u\""));
     }
+
+    @Test
+    void usageOnlyReportsSkillsActuallyInjectedForTheStage() {
+        var r = res(skill("outline-s", List.of("outline")), skill("hook-s", List.of("hook")));
+        try (var scope = r.open()) {
+            StudioTurnResources.modelJson(JSON, Map.of("fact", "x"), StudioTurnResources.Purpose.OUTLINE_GENERATION);
+            var usage = r.usage(null);
+            assertNotNull(usage);
+            assertTrue(usage.skillUses().stream().anyMatch(s -> s.id().equals("outline-s")), "大纲回执应记 outline 类");
+            assertTrue(usage.skillUses().stream().noneMatch(s -> s.id().equals("hook-s")), "仅正文的 hook 不应进大纲回执");
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
 }
