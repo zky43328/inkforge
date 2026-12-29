@@ -32,6 +32,16 @@ public final class StudioCapabilityController {
         return ok(capabilities.saveServer(input));
     }
 
+    @DeleteMapping("/api/studio/skills/{id}")
+    public ResponseEntity<Catalog> deleteSkill(@PathVariable String id) {
+        return ok(capabilities.deleteSkill(id));
+    }
+
+    @DeleteMapping("/api/studio/mcp/{id}")
+    public ResponseEntity<Catalog> deleteServer(@PathVariable String id) {
+        return ok(capabilities.deleteServer(id));
+    }
+
     @GetMapping("/works/{workId}/capabilities")
     public ResponseEntity<WorkOptions> options(@PathVariable String workId) {
         return ok(capabilities.options(workId));

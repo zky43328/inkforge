@@ -126,6 +126,30 @@ public final class StudioCapabilityService {
         }
     }
 
+    public synchronized Catalog deleteSkill(String id) {
+        if (id == null || id.isBlank()) throw bad("请指定要删除的 Skill");
+        if (installed.ids().contains(id)) throw bad("内置 Skill 不可删除");
+        if (!data.skills().containsKey(id)) throw conflict("Skill 不存在或已被删除");
+        var skills = new HashMap<>(data.skills());
+        skills.remove(id);
+        var options = new HashMap<>(data.workOptions());
+        options.replaceAll((work, value) -> id.equals(value.outlineSkill()) ? new WorkOptions(null, value.tools()) : value);
+        save(new Document(skills, data.servers(), options));
+        return catalog();
+    }
+
+    public synchronized Catalog deleteServer(String id) {
+        if (id == null || id.isBlank()) throw bad("请指定要删除的 MCP 服务");
+        if (!data.servers().containsKey(id)) throw conflict("MCP 服务不存在或已被删除");
+        var servers = new HashMap<>(data.servers());
+        servers.remove(id);
+        var options = new HashMap<>(data.workOptions());
+        options.replaceAll((work, value) -> new WorkOptions(value.outlineSkill(),
+                value.tools().stream().filter(grant -> !id.equals(grant.serverId())).toList()));
+        save(new Document(data.skills(), servers, options));
+        return catalog();
+    }
+
     public WorkOptions options(String workId) {
         works.getById(workId);
         synchronized (this) { return data.workOptions().getOrDefault(workId, EMPTY); }
