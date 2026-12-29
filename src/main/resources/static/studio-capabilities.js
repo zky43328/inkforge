@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const EMPTY = () => ({skills:[],tools:[]});
+  const EMPTY = () => ({skills:[],tools:[],lengthMode:'short'});
   const stageLabels = {
     outline:'大纲',chapter:'章节',opening:'黄金前三章',hook:'钩子',style:'文风'
   };
@@ -26,6 +26,7 @@
     }
     function renderWork() {
       $('capability-work-name').textContent=target?target.idea:'用于即将新建的作品，发送首条消息时保存。';
+      $('work-length-mode').value=options.lengthMode==='long'?'long':'short';
       const skillList=$('available-skills');
       const selectedSkills=new Set(options.skills);
       skillList.replaceChildren();
@@ -149,7 +150,7 @@
       const tools=Array.from($('available-tools').querySelectorAll('input:checked'),input=>JSON.parse(input.value));
       if(tools.length>8){status('一个作品最多可启用 8 个只读工具。');return;}
       const skills=Array.from($('available-skills').querySelectorAll('input:checked'),input=>input.value);
-      const updated={skills,tools};
+      const updated={skills,tools,lengthMode:$('work-length-mode').value};
       perform(async()=>{
         if(target) {
           options=await api(workPath(),'PUT',updated);

@@ -128,6 +128,7 @@ try {
   };
   const closeCapabilities=()=>evaluate("document.querySelector('#close-capabilities').click()");
   await openCapabilities();
+  assert.equal(await evaluate("document.querySelector('#work-length-mode').value"),'short');
   const skillSource='---\nname: browser-emotion\ndescription: 测试大纲编排\nmetadata:\n  version: "1"\n---\n\n先列出每幕情绪落点。';
   await evaluate(`document.querySelector('[data-capability-tab="skills"]').click();
     const input=document.querySelector('#custom-skill-file');
@@ -154,6 +155,7 @@ try {
   assert.deepEqual(skillTags['browser-opening'],['大纲','黄金前三章','章节']);
   await evaluate(`document.querySelector('[data-capability-tab="work"]').click();
     document.querySelectorAll('#available-skills input').forEach(input=>input.checked=${JSON.stringify(selectedSkills)}.includes(input.value));
+    document.querySelector('#work-length-mode').value='long';
     document.querySelector('#work-capability-form').requestSubmit()`);
   await wait("document.querySelector('#capability-status').textContent==='已保存作品设置。'");
   await closeCapabilities();
@@ -161,7 +163,7 @@ try {
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#available-skills input:checked'),input=>input.value)"),selectedSkills);
   await closeCapabilities();
   assert.deepEqual((await api('/works')).data,[]);
-  pass('导入自定义 Skill、显示适用环节，空白作品可多选并保留设置，下次发送时保存');
+  pass('新作品默认短篇，可预选长篇及多个 Skill，发送首条消息时保存');
   // Commit the first chat turn, then drop its response. A reload must recover the same turn through GET.
   intercept=async(p,s)=>{await cdp(p.request.method==='POST'?'Fetch.failRequest':'Fetch.continueRequest',
     p.request.method==='POST'?{requestId:p.requestId,errorReason:'Aborted'}:{requestId:p.requestId},s);};
@@ -171,7 +173,7 @@ try {
   const works=(await api('/works')).data;assert.equal(works.length,1);const work=works[0];
   const conversation=(await api(`/works/${work.id}/conversations`)).data[0];const base=`/works/${work.id}/conversations/${conversation.id}`;
   const capabilities=`/works/${work.id}/capabilities`;
-  assert.deepEqual((await api(capabilities)).data,{skills:selectedSkills,tools:[]});
+  assert.deepEqual((await api(capabilities)).data,{skills:selectedSkills,tools:[],lengthMode:'long'});
   assert.equal((await api(base+'/messages')).data.length,2);
   await cdp('Fetch.disable',{},sessionId);intercept=null;
   pass('直接发送第一条灵感即创建作品会话，响应丢失也只保存一次消息');
@@ -261,10 +263,18 @@ try {
   pass('平台选择后可基于已采用大纲继续讨论，讨论不改变版本');
   await openCapabilities();
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#available-skills input:checked'),input=>input.value)"),selectedSkills);
+  assert.equal(await evaluate("document.querySelector('#work-length-mode').value"),'long');
   await evaluate("document.querySelector('#available-tools input').checked=true;document.querySelector('#work-capability-form').requestSubmit()");
   await wait("document.querySelector('#capability-status').textContent==='已保存作品设置。'");
   await closeCapabilities();
-  assert.deepEqual((await api(capabilities)).data,{skills:selectedSkills,tools:[{serverId:server.id,toolName:'lookup'}]});
+  const enabledTools=[{serverId:server.id,toolName:'lookup'}];
+  assert.deepEqual((await api(capabilities)).data,{skills:selectedSkills,tools:enabledTools,lengthMode:'long'});
+  await openCapabilities();
+  await evaluate("document.querySelector('#work-length-mode').value='short';document.querySelector('#work-capability-form').requestSubmit()");
+  await wait("document.querySelector('#capability-status').textContent==='已保存作品设置。'");
+  await closeCapabilities();
+  assert.deepEqual((await api(capabilities)).data,{skills:selectedSkills,tools:enabledTools,lengthMode:'short'});
+  pass('已有作品读回长篇，切换短篇后保留已授权的 Skill 和工具');
   const referenceOptions=await evaluate("document.querySelector('#pick-reference').click();Array.from(document.querySelector('#reference-select').options, option=>option.textContent)");
   assert.match(referenceOptions[0],/第 1 版/);
   await evaluate("document.querySelector('#reference-select').selectedIndex=0;document.querySelector('#reference-form button[value=attach]').click()");
@@ -424,9 +434,9 @@ try {
   fs.writeFileSync(path.join(output,'model-settings.png'),Buffer.from(settingsShot.data,'base64'));
   await evaluate("document.querySelector('#model-cancel').click()");
   pass('再次打开模型设置只读取脱敏配置，取消不修改模型');
-  await api(capabilities,'PUT',{skills:selectedSkills,tools:[{serverId:server.id,toolName:'lookup'}]});
+  await api(capabilities,'PUT',{skills:selectedSkills,tools:enabledTools,lengthMode:'long'});
   const second=(await api('/works','POST',{idea:'独立虚构作品'})).data;
-  assert.deepEqual((await api(`/works/${second.id}/capabilities`)).data,{skills:[],tools:[]});
+  assert.deepEqual((await api(`/works/${second.id}/capabilities`)).data,{skills:[],tools:[],lengthMode:'short'});
   pass('登记库可跨作品选择，授权不会继承到另一部作品');
   assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(output,'spring-browser-verification.json'),JSON.stringify({status:'PASS',

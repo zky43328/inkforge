@@ -15,7 +15,7 @@
       if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show,{once:true});else show();
     }
   </script>
-  <script src="./studio-capabilities.js?v=workbench-4" defer></script>
+  <script src="./studio-capabilities.js?v=workbench-7" defer></script>
   <script src="./studio.js?v=workbench-6" defer onerror="studioScriptUnavailable()"></script>
   <script src="./studio-models.js?v=workbench-3" defer></script>
 </head>
@@ -161,6 +161,11 @@
   </nav>
   <form id="work-capability-form">
     <p id="capability-work-name"></p>
+    <label for="work-length-mode">篇幅</label>
+    <select id="work-length-mode" name="lengthMode">
+      <option value="short">短篇</option>
+      <option value="long">长篇</option>
+    </select>
     <fieldset class="capability-skills">
       <legend>启用的 Skill（可多选）</legend>
       <p id="skill-selection-help">按写作环节自动组合已启用的 Skill。讨论阶段使用对话与已授权工具。</p>
