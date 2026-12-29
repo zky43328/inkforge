@@ -66,6 +66,10 @@
     $('new-conversation').disabled=!work || busy || loading || !!pending;
     document.querySelectorAll('.work-item,.conversation-item').forEach(b=>b.disabled=busy || loading);
     $('outline-version').disabled=!view?.outlines?.length || busy || !!pending;
+    const outlineAdoption=$('adopt-outline');
+    outlineAdoption.hidden=activeTab!=='outline' || displayed?.status!=='PENDING_REVIEW' ||
+      displayed.version!==view?.publication?.basis?.pendingOutlineVersion;
+    outlineAdoption.disabled=!!blocked || !conversation || outlineAdoption.hidden;
     $('chapter-id').disabled=!view?.chapterLibrary?.chapters?.length || busy || !!pending;
     $('chapter-version').disabled=!chapterShown || busy || !!pending;
     $('adopt-chapter').disabled=!!blocked || !conversation || activeTab!=='chapter' || $('adopt-chapter').hidden;
@@ -203,6 +207,10 @@
     controls();
   }
   function renderDocument() {
+    const feedback=$('outline-adopt-feedback');
+    const version=String(displayed?.version ?? '');
+    if(feedback.dataset.selection!==version)feedback.textContent='';
+    feedback.dataset.selection=version;
     $('document-empty').hidden=!!displayed;$('outline-content').hidden=!displayed;
     if(displayed)markdown($('outline-content'),displayed.content);else $('outline-content').replaceChildren();
     renderProgress();
@@ -242,45 +250,66 @@
     }
   }
   function outlineStatus(outline) {
-    const accepted=view?.outlines?.find(o=>o.status==='ACCEPTED');
-    if(outline.status==='PENDING_REVIEW' && accepted && outline.version<accepted.version)return '历史稿';
+    if(outline.status==='PENDING_REVIEW' && outline.version!==view?.publication?.basis?.pendingOutlineVersion)return '历史稿';
     return {PENDING_REVIEW:'待审阅',ACCEPTED:'已采用',SUPERSEDED:'历史稿'}[outline.status] || outline.status;
   }
   async function refresh() {
     if(!conversation)return;
     view=await api(base()+'/dialogue');render();
   }
-  async function adoptChapter(button) {
+  async function adoptDraft(kind, submit) {
+    const button=$('adopt-'+kind);
     if(button.disabled)return;
-    const {chapterId,version}=chapterShown;
-    const path=`/works/${encodeURIComponent(work.id)}/chapters/adopt`;
-    const request={conversationId:conversation.id,chapterId,version};
+    const documentLabel=kind==='outline'?'大纲':'正文';
     await run(async()=>{
-      const feedback=$('chapter-adopt-feedback');
+      const feedback=$(kind+'-adopt-feedback');
       feedback.dataset.state='pending';
-      feedback.textContent='正在采用此稿…';
+      feedback.textContent=`正在采用${documentLabel}…`;
       let message, failure;
       try {
-        const result=await api(path,'POST',request);
-        if(result.outcome!=='COMPLETED' || !result.library)throw new Error(result.reply || '未确认采用结果。');
-        view={...view,chapterLibrary:result.library};
-        message=result.reply || '已采用此稿。';
+        message=await submit();
         render();
       } catch(error) {
         failure=error;
         message=error.message || '未确认采用结果。';
       }
       try {
-        // Adoption also updates the conversation and plot progress on the server.
         await refresh();
-        if(failure?.status===409)message+=' 已刷新正文，请核对当前待审稿后再试。';
+        if(failure?.status===404 || failure?.status===409) {
+          message+=` 已刷新${documentLabel}，请核对当前待审稿后再试。`;
+        } else if(!failure && kind==='outline' && view.stage==='SELECT_PLATFORM') {
+          message+=` ${view.publication.question}。`;
+        }
       } catch {
-        message+=' 正文同步失败，请刷新后核对采用状态。';
+        message+=` ${documentLabel}同步失败，请刷新后核对采用状态。`;
       }
       feedback.dataset.state=failure?'error':'success';
       feedback.textContent=message;
     });
-    if(button.hidden && activeTab==='chapter' && document.activeElement===document.body)$('chapter-version').focus();
+    if(button.hidden && activeTab===kind && document.activeElement===document.body)$(kind+'-version').focus();
+  }
+  function adoptOutline() {
+    return adoptDraft('outline',async()=>{
+      const version=displayed.version;
+      const accepted=await api(`/works/${encodeURIComponent(work.id)}/outlines/${version}/accept`,'POST');
+      if(accepted?.version!==version || accepted.status!=='ACCEPTED')throw new Error('未确认大纲采用结果。');
+      const outlines=view.outlines.map(item=>{
+        if(item.version===version)return accepted;
+        return item.status==='ACCEPTED'?{...item,status:'SUPERSEDED'}:item;
+      });
+      view={...view,outlines};
+      return `已采用第 ${version} 版大纲。`;
+    });
+  }
+  function adoptChapter() {
+    return adoptDraft('chapter',async()=>{
+      const {chapterId,version}=chapterShown;
+      const result=await api(`/works/${encodeURIComponent(work.id)}/chapters/adopt`,'POST',
+        {conversationId:conversation.id,chapterId,version});
+      if(result.outcome!=='COMPLETED' || !result.library)throw new Error(result.reply || '未确认采用结果。');
+      view={...view,chapterLibrary:result.library};
+      return result.reply || '已采用此稿。';
+    });
   }
   // Codex writes through the host API. Keep the viewed conversation current without sending model requests.
   let syncingHost=false;
@@ -496,6 +525,7 @@
   }
   async function selectConversation(item) {
     conversation=item;view=null;displayed=null;chapterShown=null;pending=null;receipts={};setReference(null);notice('');
+    $('outline-adopt-feedback').textContent='';
     $('chapter-adopt-feedback').textContent='';
     if(item){
       try{pending=JSON.parse(sessionStorage.getItem(storageKey()) || 'null');}catch{notice('无法恢复本地发送记录，请先检查对话历史。');}
@@ -521,6 +551,7 @@
   function reset() {
     work=null;conversations=[];conversation=null;view=null;displayed=null;chapterShown=null;pending=null;
     receipts={};newOptions=null;setReference(null);
+    $('outline-adopt-feedback').textContent='';
     $('chapter-adopt-feedback').textContent='';
     $('file-search').value='';notice('');locate();renderSidebar();tab('outline');render();focusChat();
   }
@@ -630,7 +661,7 @@
   $('refresh-context').addEventListener('click',()=>run(refresh));
   $('outline-version').addEventListener('change',()=>{
     displayed=view.outlines.find(o=>String(o.version)===$('outline-version').value);
-    renderDocument();updateHint();renderFileTree();
+    renderDocument();updateHint();renderFileTree();controls();
   });
   const tabs=['outline','chapter','manuscript'];
   function tab(name,draw=true) {
@@ -650,7 +681,8 @@
   }
   $('chapter-id').addEventListener('change',()=>{chapterShown={chapterId:$('chapter-id').value};renderChapters();renderFileTree();controls();});
   $('chapter-version').addEventListener('change',()=>{if(chapterShown){chapterShown.version=Number($('chapter-version').value);renderChapters();controls();}});
-  $('adopt-chapter').addEventListener('click',event=>adoptChapter(event.currentTarget));
+  $('adopt-outline').addEventListener('click',adoptOutline);
+  $('adopt-chapter').addEventListener('click',adoptChapter);
   for(const name of tabs)$(name+'-tab').addEventListener('click',()=>tab(name));
   document.querySelector('.document-tabs').addEventListener('keydown',event=>{
     const visible=tabs.filter(name=>!$(name+'-tab').hidden);

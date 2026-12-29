@@ -50,7 +50,14 @@ try{
   assert.match(turns.at(-1).reply,/码头改为车站/);
   assert.match(turns.at(-1).reply,/第 2 版待审/);
   assert.match(await evaluate("document.querySelector('#outline-content').textContent"),/车站/);
-  await send('采用这版大纲');
+  const outlineMessages=await evaluate("document.querySelector('#messages').children.length");
+  assert.equal(await evaluate("document.querySelector('#adopt-outline').hidden"),false);
+  assert.equal(await evaluate("document.querySelector('#adopt-outline').click();document.querySelector('#adopt-outline').disabled"),true);
+  await wait("document.body.dataset.busy==='false'");
+  assert.match(await evaluate("document.querySelector('#outline-adopt-feedback').textContent"),/已采用第 2 版大纲.*知乎盐选/);
+  assert.equal(await evaluate("document.querySelector('#adopt-outline').hidden"),true);
+  assert.equal(await evaluate("document.querySelector('#messages').children.length"),outlineMessages);
+  assert.equal(await evaluate("document.querySelector('#stage').textContent"),'确认平台');
   assert.match(await evaluate("document.querySelector('#outline-status').textContent"),/已采用/);
   await send('知乎女频');
   assert.match(await evaluate("document.querySelector('#platform-status').textContent"),/女频/);
@@ -202,5 +209,5 @@ try{
   const screenshot=await cdp('Page.captureScreenshot',{format:'png'},sessionId);
   fs.writeFileSync(path.join(output,'chapter-workflow.png'),Buffer.from(screenshot.data,'base64'));
   fs.writeFileSync(path.join(output,'acceptance.json'),JSON.stringify({mode:'SCRIPTED_OFFLINE_MODEL',paidCalls:0,workId:work,turns,passed:true,downloadFormats:['md','txt'],browserErrors:errors},null,2));
-  console.log('PASS Chrome: pending chapter adoption, stale adoption refresh, manuscript downloads, reload, restore, plot links and draft checks.');
+  console.log('PASS Chrome: outline adoption and platform selection, pending chapter adoption, stale adoption refresh, manuscript downloads, reload, restore, plot links and draft checks.');
 }finally{if(socket)socket.close();browser.kill();}

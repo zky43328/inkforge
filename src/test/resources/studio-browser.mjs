@@ -99,7 +99,7 @@ try {
   await wait("document.body.dataset.ready==='true'");
   assert.equal(await evaluate("document.querySelector('#message').disabled"),false);
   assert.equal(await evaluate("document.querySelector('#interaction-mode')"),null);
-  assert.equal(await evaluate("document.querySelector('#accept-outline')"),null);
+  assert.equal(await evaluate("document.querySelector('#adopt-outline').hidden"),true);
   assert.equal(await evaluate("document.querySelector('#platform-link')"),null);
   pass('首页只有对话输入和文稿预览，无操作模式、采用按钮或平台跳转');
   const empty=await cdp('Page.captureScreenshot',{format:'png'},sessionId);
@@ -356,6 +356,36 @@ try {
   pass('手机端可打开文稿、筛选大纲、查看历史版本并返回输入框');
   pass('旧模式正文标签说明MySQL入口；窄屏对话和文稿可切换且无横向溢出');
   await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false},sessionId);
+  const selectOutline=version=>evaluate(`document.querySelector('#outline-version').value='${version}';document.querySelector('#outline-version').dispatchEvent(new Event('change'))`);
+  const adoptOutline="document.querySelector('#adopt-outline')";
+  await selectOutline(1);
+  assert.equal(await evaluate(`${adoptOutline}.hidden`),true);
+  await selectOutline(3);
+  assert.equal(await evaluate(`${adoptOutline}.hidden`),true);
+  await selectOutline(4);
+  assert.equal(await evaluate(`${adoptOutline}.hidden`),false);
+  const adoptPath=`/works/${work.id}/outlines/4/accept`;
+  // This request races another tab accepting the same outline.
+  const externalOutlineAdopt=new Promise((resolve,reject)=>{
+    intercept=async(event,session)=>{
+      try {
+        assert.equal(event.request.method,'POST');
+        assert.equal((await api(adoptPath,'POST')).data.version,4);
+        await cdp('Fetch.continueRequest',{requestId:event.requestId},session);
+        resolve();
+      } catch(error) { reject(error); }
+    };
+  });
+  await cdp('Fetch.enable',{patterns:[{urlPattern:origin+adoptPath,requestStage:'Request'}]},sessionId);
+  await evaluate(`${adoptOutline}.click()`);
+  await externalOutlineAdopt;
+  await wait("document.body.dataset.busy==='false'");
+  await cdp('Fetch.disable',{},sessionId);intercept=null;
+  assert.match(await evaluate("document.querySelector('#outline-adopt-feedback').textContent"),/只有待审大纲可以采用.*已刷新大纲/);
+  assert.match(await evaluate("document.querySelector('#outline-status').textContent"),/第 4 版 · 已采用/);
+  assert.equal(await evaluate(`${adoptOutline}.hidden`),true);
+  assert.equal((await api(base+'/messages')).data.length,before);
+  pass('文件模式可提交当前待审大纲，其他窗口先采用时显示冲突并刷新正式版');
   await evaluate("document.querySelector('#new-conversation').click()");
   await wait("document.body.dataset.busy==='false' && document.querySelectorAll('.conversation-item').length===2");
   assert.equal((await api(`/works/${work.id}/conversations`)).data.length,2);

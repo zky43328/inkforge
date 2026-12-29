@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light"><title>拾念 · 写作工作台</title>
-  <link rel="stylesheet" href="./studio.css?v=workbench-5">
+  <link rel="stylesheet" href="./studio.css?v=workbench-6">
   <script>
     function studioScriptUnavailable() {
       const show=()=>{
@@ -16,7 +16,7 @@
     }
   </script>
   <script src="./studio-capabilities.js?v=workbench-4" defer></script>
-  <script src="./studio.js?v=workbench-5" defer onerror="studioScriptUnavailable()"></script>
+  <script src="./studio.js?v=workbench-6" defer onerror="studioScriptUnavailable()"></script>
   <script src="./studio-models.js?v=workbench-3" defer></script>
 </head>
 <body>
@@ -72,8 +72,14 @@
           <button id="refresh-context" class="ico" type="button" title="刷新对话与文稿" aria-label="刷新对话与文稿">↻</button>
         </div>
       </header>
-      <div class="document-toolbar"><span id="document-name">故事大纲</span><label class="sr-only" for="outline-version">查看大纲版本</label><select id="outline-version" aria-label="查看大纲版本" disabled><option value="">暂无版本</option></select></div>
-      <section id="outline-view" class="document-view" role="tabpanel" aria-labelledby="outline-tab"><div id="document-empty" class="document-empty"><span class="page-symbol" aria-hidden="true"></span><h2>故事从一个念头开始</h2><p>和拾念聊出故事，再把想法整理成大纲。</p><button id="start-discussion" class="primary-button" type="button">开始讨论</button></div><details id="plot-progress" class="plot-panel" hidden>
+      <div class="document-toolbar">
+        <span id="document-name">故事大纲</span>
+        <label class="sr-only" for="outline-version">查看大纲版本</label><select id="outline-version" aria-label="查看大纲版本" disabled><option value="">暂无版本</option></select>
+        <button id="adopt-outline" class="primary-button" type="button" hidden disabled>采用此版</button>
+      </div>
+      <section id="outline-view" class="document-view" role="tabpanel" aria-labelledby="outline-tab">
+        <p id="outline-adopt-feedback" class="adoption-feedback" role="status" aria-atomic="true"></p>
+        <div id="document-empty" class="document-empty"><span class="page-symbol" aria-hidden="true"></span><h2>故事从一个念头开始</h2><p>和拾念聊出故事，再把想法整理成大纲。</p><button id="start-discussion" class="primary-button" type="button">开始讨论</button></div><details id="plot-progress" class="plot-panel" hidden>
           <summary id="plot-summary"></summary>
           <p id="plot-note"></p><ol id="plot-list"></ol>
         </details><article id="outline-content" class="manuscript" hidden></article></section>
@@ -84,7 +90,7 @@
           <button id="adopt-chapter" class="primary-button" type="button" hidden disabled>采用此稿</button>
         </div>
         <p id="chapter-status" class="chapter-status" role="status"></p>
-        <p id="chapter-adopt-feedback" class="chapter-status" role="status" aria-atomic="true"></p>
+        <p id="chapter-adopt-feedback" class="adoption-feedback" role="status" aria-atomic="true"></p>
         <div id="chapter-empty" class="document-empty"><span class="page-symbol" aria-hidden="true"></span><h2>等待故事落笔</h2><p>采用大纲并选好平台后，直接告诉我“开始写第一章”。</p></div>
         <details id="chapter-checks" class="plot-panel" hidden>
           <summary id="check-summary"></summary><ul id="check-list"></ul>
