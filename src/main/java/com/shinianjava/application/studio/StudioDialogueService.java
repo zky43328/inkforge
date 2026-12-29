@@ -23,6 +23,14 @@ import com.shinianjava.application.requirement.change.*;
 import com.shinianjava.conversation.service.WorkConversationService;
 import com.shinianjava.writing.outline.*;
 import com.shinianjava.llm.ModelCallException;
+import com.shinianjava.agent.harness.ToolExecutor;
+import com.shinianjava.agent.harness.ToolLoop;
+import com.shinianjava.llm.toolcalling.ToolMessage;
+import com.shinianjava.writing.chapter.ChapterModels;
+import com.shinianjava.agent.tool.studio.StudioAction;
+import com.shinianjava.agent.tool.studio.StudioActionLoopRunner;
+import com.shinianjava.agent.tool.studio.StudioActionTool;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -54,6 +62,15 @@ public final class StudioDialogueService {
     private com.shinianjava.application.chapter.ChapterService chapters;
     @Autowired(required=false)
     public void useChapters(com.shinianjava.application.chapter.ChapterService chapters){this.chapters=chapters;}
+    /** 路线B 开关：默认 domain-json（旧行为）；设为 action-loop 才走动作工具 loop。 */
+    @Value("${studio.routing:domain-json}")
+    private String routingMode="domain-json";
+    private StudioActionLoopRunner actionLoopRunner;
+    private boolean actionLoopEnabled(){return "action-loop".equals(routingMode);}
+    @Autowired(required=false)
+    public void useActionLoop(com.shinianjava.llm.ModelClient model){
+        this.actionLoopRunner=model==null?null:new StudioActionLoopRunner(model,new ToolLoop.Limits(6,8,2,4096,120000,8192),System::nanoTime);
+    }
     @Autowired(required=false)
     public void useDatabase(OperationJournal journal,WorkflowStore database){this.journal=journal;this.database=database;}
     private State stateFor(String work,String conversation){
@@ -163,6 +180,12 @@ public final class StudioDialogueService {
                             ModelCallException.Stage.CREATIVE_DECISION.name(), result.decisionFailureCode().description());
                 }
             } else {
+                if(actionLoopEnabled() && actionLoopRunner!=null){
+                    var loopMessages=conversations.getMessages(work,conversation);
+                    var loopSetup=publication.setup(work,conversation);
+                    var loopLibrary=chapters==null?null:chapters.read(work);
+                    return actionLoopTurn(work,conversation,operation,loopMessages,loopSetup,loopLibrary);
+                }
                 var messages=conversations.getMessages(work,conversation);
                 var setup=publication.setup(work,conversation);
                 var library = chapters == null ? null : chapters.read(work);
@@ -221,6 +244,42 @@ public final class StudioDialogueService {
             if (failure instanceof ToolRunFailure toolFailure) operation.dialogueTrace = toolFailure.trace();
             return finish(work,conversation,operation,"FAILED",error(failure));
         }
+    }
+    private static final String ACTION_PROMPT = "你是拾念的创作动作助手。请根据作者最新消息，从提供的工具中选择合适的动作；"
+            + "生成类动作只会产出待审稿，绝不采用或覆盖正式稿；采用/覆盖类动作本轮不提供。若只是闲聊或需要澄清，直接回复文本。";
+    /** 路线B：动作工具 loop（生成待审稿 + 只读）。默认关，仅 studio.routing=action-loop 时进入。 */
+    private StudioTurnResult actionLoopTurn(String work,String conversation,Operation operation,
+            List<ChatMessage> messages,PublicationSetup setup,ChapterModels.Library library){
+        String stage=setup.stage();
+        if(library!=null && !library.chapters().isEmpty() && "READY_FOR_CHAPTER_SETUP".equals(stage))
+            stage=library.chapters().stream().anyMatch(c->c.pendingVersion()!=null)?"REVIEW_CHAPTER":"CONTINUE_CHAPTER";
+        var handlers=new HashMap<StudioAction,StudioActionTool.Handler>();
+        handlers.put(StudioAction.SHOW_MANUSCRIPT,
+                (args,bc)->new ToolExecutor.Result("OK","{\"status\":\"OK\",\"focus\":\"manuscript\"}"));
+        if(chapters!=null){
+            handlers.put(StudioAction.GENERATE_CHAPTER,(args,bc)->{
+                var result=chapters.execute(work,conversation,new com.shinianjava.application.chapter.ChapterService.Command(
+                        child(operation.request.operationId())+":gen"+java.util.UUID.randomUUID().toString().substring(0,8),
+                        operation.source, operation.request.displayedChapter()));
+                for(var chapter:result.library().chapters()){
+                    var pending=chapter.find(chapter.pendingVersion());
+                    if(pending!=null){
+                        operation.draft=new StudioTurnResult.Draft(new StudioTurnResources.ReferenceId("CHAPTER",chapter.id(),pending.version()),
+                                "第 "+chapter.position()+" 章 · 第 "+pending.version()+" 版待审稿");
+                        break;
+                    }
+                }
+                return new ToolExecutor.Result("OK","{\"status\":\"OK\"}");
+            });
+        }
+        var toolMessages=new ArrayList<ToolMessage>();
+        for(var m:messages) toolMessages.add("user".equals(m.role())?ToolMessage.user(m.content()):ToolMessage.assistant(m.content()));
+        var task=new ToolLoop.Task(java.util.UUID.randomUUID().toString(),work,conversation,
+                messages.get(messages.size()-1).content(),ACTION_PROMPT,List.copyOf(toolMessages),null,
+                "studio-action","v1","studio-action-tools-v1",Map.of("requirements",operation.requirementVersion));
+        var outcome=actionLoopRunner.run(stage,task,handlers,()->{});
+        reply(work,conversation,outcome.text()==null||outcome.text().isBlank()?"好的。":outcome.text(),operation.source);
+        return finish(work,conversation,operation,"COMPLETED",null);
     }
     private StudioTurnResult showManuscript(String work, String conversation, Operation op,
                                             List<ChatMessage> messages) {
