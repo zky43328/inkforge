@@ -147,6 +147,49 @@ public final class ChapterService {
             return replyAndReceipt(work,conversation,input,message);
         });
     }
+    /** 路线B 4b：作者确认后直接采用指定章节版本（跳过模型意图判定，复用与 advance 相同的依据校验与提交保护）。 */
+    public Result adopt(String work,String conversation,String chapterId,int version,String operationId){
+        if(operationId==null||!operationId.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}"))throw conflict("章节采用编号无效");
+        int sourceIndex=Math.max(0,chats.getMessages(work,conversation).size()-1);
+        return journal.execute("CHAPTER_ADOPT",work,conversation,operationId,
+                Map.of("chapterId",chapterId,"version",version),sourceIndex,Result.class,
+                ()->adoptInternal(work,conversation,chapterId,version));
+    }
+    private Result adoptInternal(String work,String conversation,String chapterId,int version){
+        var frozen=commits.inWork(work,()->{
+            var context=contexts.prepare(work,conversation);var library=store.read(work);
+            if(outlines.freezeReview(work).pendingTarget()!=null)throw conflict("存在新的待审大纲，请先完成大纲审阅再采用正文");
+            var messages=chats.getMessages(work,conversation);
+            var doc=library.find(chapterId);
+            if(doc==null||doc.find(version)==null)throw conflict("正在采用的章节版本不存在");
+            return new ChapterModel.Input(messages,context,library,new Display(chapterId,version,library.revision()));
+        });
+        var input=new ChapterModel.Input(frozen.messages(),frozen.context(),frozen.library(),frozen.displayed(),
+                chats.prepareMemory(work,conversation,frozen.messages()),memory==null?null:memory.read(work,frozen.library()));
+        var outlineBasis=outlines.freezeReview(work);
+        if(outlineBasis.pendingTarget()!=null||outlineBasis.target()==null||outlineBasis.target().version()!=input.context().outline().version())
+            throw conflict("大纲依据已变化");
+        var doc=input.library().find(chapterId);var selected=doc.find(version);
+        if(!Objects.equals(doc.pendingVersion(),selected.version()))throw conflict("该章节没有可采用的当前待审稿");
+        int position=doc.position();
+        var preceding=input.library().chapters().stream().filter(d->d.position()<position).map(d->{
+            if(d.acceptedVersion()==null||d.pendingVersion()!=null)throw conflict("前文章节尚未完成审阅，不能采用后续章节");
+            return d.find(d.acceptedVersion());}).toList();
+        var refs=preceding.stream().map(v->new Ref(v.chapterId(),v.version())).toList();
+        var basis=new Basis(input.context().outline().version(),input.context().requirements().version(),
+                input.context().selection().revision(),refs);
+        for(var previous:preceding){
+            var ownRefs=refs.subList(0,preceding.indexOf(previous));
+            if(!previous.basis().equals(new Basis(basis.outlineVersion(),basis.requirementVersion(),basis.selectionRevision(),ownRefs)))
+                throw conflict("已采用前文的创作依据已变化，请先复核并修订受影响章节");
+        }
+        if(!selected.basis().equals(basis))throw conflict("该待审章节引用的创作依据已变化，请先修订");
+        return guard(work,conversation,input,outlineBasis,()->{
+            store.adopt(work,input.library(),doc.id(),selected.version());
+            if(notes!=null)notes.enqueue(selected,doc.position());
+            return replyAndReceipt(work,conversation,input,"已采用第 "+position+" 章第 "+selected.version()+" 版。你可以继续修改或续写下一章。");
+        });
+    }
     private static void requireCurrentSource(String work, Library current, SourceRange read) {
         var chapter = current.find(read.source().chapterId());
         var version = chapter == null ? null : chapter.find(read.source().version());
