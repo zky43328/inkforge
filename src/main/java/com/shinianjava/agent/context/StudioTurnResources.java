@@ -18,6 +18,7 @@ public final class StudioTurnResources {
     private final List<LoadedSkill> skills;
     private final Map<String, ToolExecutor> tools;
     private final Map<String, String> toolNames;
+    private final java.util.LinkedHashMap<String, SkillUse> usedSkills = new java.util.LinkedHashMap<>();
     private boolean referenceUsed;
     private boolean skillUsed;
 
@@ -74,6 +75,12 @@ public final class StudioTurnResources {
         return out;
     }
 
+    /** 仅记录本轮实际按环节注入过的 skill，供 usage 回执使用。 */
+    private void record(List<LoadedSkill> injected) {
+        for (var skill : injected)
+            usedSkills.putIfAbsent(skill.skillId(), new SkillUse(skill.skillId(), skill.version(), skill.bundleSha256()));
+    }
+
     public static String modelJson(ObjectMapper json, Object facts, Purpose purpose) {
         var resources = CURRENT.get();
         var selected = resources == null ? List.<LoadedSkill>of() : resources.selected(purpose);
@@ -82,6 +89,7 @@ public final class StudioTurnResources {
         ObjectNode payload = json.valueToTree(facts);
         if (hasRef) payload.set("authorSelectedReference", json.valueToTree(resources.reference));
         if (!selected.isEmpty()) {
+            resources.record(selected);
             payload.set("authorSelectedSkills", json.valueToTree(selected));
             // 兼容旧消费方/测试：大纲环节额外保留单个 authorSelectedOutlineSkill（取第一个匹配项）。
             if (purpose == Purpose.OUTLINE_GENERATION)
@@ -105,6 +113,7 @@ public final class StudioTurnResources {
         var selected = resources.selected(purpose);
         if (!selected.isEmpty()) {
             resources.skillUsed = true;
+            resources.record(selected);
             if (purpose == Purpose.OUTLINE_GENERATION)
                 result += "\n按 authorSelectedOutlineSkill.instructions 中的创作方法编排大纲，遵守本轮作者要求及任务的输出协议。";
             else
@@ -117,12 +126,9 @@ public final class StudioTurnResources {
         var calls = trace == null ? List.<ToolUse>of() : trace.steps().stream()
                 .filter(step -> "TOOL".equals(step.stage()) && step.toolName() != null && toolNames.containsKey(step.toolName()))
                 .map(step -> new ToolUse(toolNames.get(step.toolName()), step.status())).toList();
-        var uses = new ArrayList<SkillUse>();
-        if (skillUsed) for (var skill : skills) uses.add(new SkillUse(skill.skillId(), skill.version(), skill.bundleSha256()));
-        var outlineSel = selected(Purpose.OUTLINE_GENERATION);
-        SkillUse outline = outlineSel.isEmpty() ? null
-                : new SkillUse(outlineSel.get(0).skillId(), outlineSel.get(0).version(), outlineSel.get(0).bundleSha256());
-        if (reference == null && !skillUsed && calls.isEmpty()) return null;
+        var uses = new ArrayList<>(usedSkills.values());
+        SkillUse outline = usedSkills.values().stream().findFirst().orElse(null);
+        if (reference == null && uses.isEmpty() && calls.isEmpty()) return null;
         return new Usage(reference == null ? null : new ReferenceUse(reference.id(), reference.label(), referenceUsed),
                 outline, List.copyOf(uses), calls);
     }
