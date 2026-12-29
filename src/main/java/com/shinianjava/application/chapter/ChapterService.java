@@ -150,7 +150,11 @@ public final class ChapterService {
     /** 路线B 4b：作者确认后直接采用指定章节版本（跳过模型意图判定，复用与 advance 相同的依据校验与提交保护）。 */
     public Result adopt(String work,String conversation,String chapterId,int version,String operationId){
         if(operationId==null||!operationId.matches("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}"))throw conflict("章节采用编号无效");
-        int sourceIndex=Math.max(0,chats.getMessages(work,conversation).size()-1);
+        var doc=store.read(work).find(chapterId);
+        if(doc==null||doc.find(version)==null)throw conflict("正在采用的章节版本不存在");
+        // 操作必须锚定到当前会话的作者消息：追加一条作者确认消息作为来源（即“作者确认采用”）。
+        int sourceIndex=chats.getMessages(work,conversation).size();
+        chats.addUserMessage(work,conversation,"采用第 "+doc.position()+" 章第 "+version+" 版");
         return journal.execute("CHAPTER_ADOPT",work,conversation,operationId,
                 Map.of("chapterId",chapterId,"version",version),sourceIndex,Result.class,
                 ()->adoptInternal(work,conversation,chapterId,version));
