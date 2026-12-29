@@ -124,8 +124,11 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 #platform-status { margin-left: auto; }
 .chapter-toolbar { flex-wrap: wrap; border-bottom: 1px solid var(--sep); }
 .chapter-toolbar select { max-width: min(220px, 100%); }
+#adopt-chapter { margin-left: auto; white-space: nowrap; }
 .chapter-status { padding: 8px clamp(12px, 2vw, 24px); color: var(--warning); font-size: 12px; line-height: 1.65; }
 .chapter-status:empty { display: none; }
+#chapter-adopt-feedback { overflow-wrap: anywhere; }
+#chapter-adopt-feedback[data-state="pending"], #chapter-adopt-feedback[data-state="success"] { color: var(--accent); }
 .manuscript-tools span { margin-right: auto; }
 .manuscript-tools button { min-height: 30px; padding: 4px 9px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }
 .manuscript-tools button:hover:not(:disabled) { background: var(--soft); }

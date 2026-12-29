@@ -68,6 +68,7 @@
     $('outline-version').disabled=!view?.outlines?.length || busy || !!pending;
     $('chapter-id').disabled=!view?.chapterLibrary?.chapters?.length || busy || !!pending;
     $('chapter-version').disabled=!chapterShown || busy || !!pending;
+    $('adopt-chapter').disabled=!!blocked || !conversation || activeTab!=='chapter' || $('adopt-chapter').hidden;
     const canExport=view?.chapterLibrary?.chapters.some(doc=>doc.acceptedVersion!=null);
     $('export-md').disabled=$('export-txt').disabled=!canExport || busy || loading || !!pending;
     $('open-export').disabled=$('export-md').disabled;
@@ -249,6 +250,38 @@
     if(!conversation)return;
     view=await api(base()+'/dialogue');render();
   }
+  async function adoptChapter(button) {
+    if(button.disabled)return;
+    const {chapterId,version}=chapterShown;
+    const path=`/works/${encodeURIComponent(work.id)}/chapters/adopt`;
+    const request={conversationId:conversation.id,chapterId,version};
+    await run(async()=>{
+      const feedback=$('chapter-adopt-feedback');
+      feedback.dataset.state='pending';
+      feedback.textContent='正在采用此稿…';
+      let message, failure;
+      try {
+        const result=await api(path,'POST',request);
+        if(result.outcome!=='COMPLETED' || !result.library)throw new Error(result.reply || '未确认采用结果。');
+        view={...view,chapterLibrary:result.library};
+        message=result.reply || '已采用此稿。';
+        render();
+      } catch(error) {
+        failure=error;
+        message=error.message || '未确认采用结果。';
+      }
+      try {
+        // Adoption also updates the conversation and plot progress on the server.
+        await refresh();
+        if(failure?.status===409)message+=' 已刷新正文，请核对当前待审稿后再试。';
+      } catch {
+        message+=' 正文同步失败，请刷新后核对采用状态。';
+      }
+      feedback.dataset.state=failure?'error':'success';
+      feedback.textContent=message;
+    });
+    if(button.hidden && activeTab==='chapter' && document.activeElement===document.body)$('chapter-version').focus();
+  }
   // Codex writes through the host API. Keep the viewed conversation current without sending model requests.
   let syncingHost=false;
   const documentKey=value=>JSON.stringify([value?.messages,value?.outlines,value?.publication,value?.chapterLibrary]);
@@ -256,9 +289,10 @@
     if(syncingHost || busy || pending || !conversation || document.hidden)return;
     syncingHost=true;
     const activeWork=work.id,activeConversation=conversation.id;
+    const previousView=view;
     try {
       const incoming=await api(base()+'/dialogue');
-      if(busy || pending || work?.id!==activeWork || conversation?.id!==activeConversation)return;
+      if(busy || pending || view!==previousView || work?.id!==activeWork || conversation?.id!==activeConversation)return;
       if(documentKey(incoming)===documentKey(view))return;
       const oldScroll=$('message-scroll').scrollTop;
       const nearEnd=$('message-scroll').scrollHeight-oldScroll-$('message-scroll').clientHeight<80;
@@ -290,6 +324,11 @@
     const doc=docs.find(d=>d.id===chapterShown?.chapterId) || docs.at(-1);
     const selected=doc?.versions.find(v=>v.version===chapterShown?.version) || doc?.versions.find(v=>v.version===(doc.pendingVersion || doc.acceptedVersion)) || doc?.versions.at(-1);
     chapterShown=selected?{chapterId:doc.id,version:selected.version,position:doc.position}:null;
+    $('adopt-chapter').hidden=!selected || selected.version!==doc.pendingVersion;
+    const feedback=$('chapter-adopt-feedback');
+    const selection=selected?`${doc.id}/${selected.version}`:'';
+    if(feedback.dataset.selection!==selection)feedback.textContent='';
+    feedback.dataset.selection=selection;
     $('chapter-id').replaceChildren();$('chapter-version').replaceChildren();
     for(const item of docs)$('chapter-id').add(new Option(`第 ${item.position} 章 · ${item.versions.at(-1)?.title || ''}`,item.id));
     if(doc){
@@ -300,7 +339,7 @@
     $('chapter-empty').hidden=!!selected;$('chapter-content').hidden=!selected;
     $('chapter-empty').querySelector('p').textContent=view && !view.chapterLibrary?
       '当前旧模式只支持大纲；正文与章节请从 MySQL 工作台打开作品后继续。':
-      '采用大纲并选好平台后，直接告诉我“开始写第一章”。修改、采用、恢复历史和续写下一章，也在对话里提出。';
+      '采用大纲并选好平台后，直接告诉我“开始写第一章”。审阅正文后可点击“采用此稿”。';
     if(selected)markdown($('chapter-content'),`# ${selected.title}\n\n${selected.content}`);else $('chapter-content').replaceChildren();
     const changed=selected && basisChanged(doc,selected);
     renderChecks(selected,changed);
@@ -457,6 +496,7 @@
   }
   async function selectConversation(item) {
     conversation=item;view=null;displayed=null;chapterShown=null;pending=null;receipts={};setReference(null);notice('');
+    $('chapter-adopt-feedback').textContent='';
     if(item){
       try{pending=JSON.parse(sessionStorage.getItem(storageKey()) || 'null');}catch{notice('无法恢复本地发送记录，请先检查对话历史。');}
       try{receipts=JSON.parse(sessionStorage.getItem(receiptKey()) || '{}') || {};}catch{receipts={};}
@@ -481,6 +521,7 @@
   function reset() {
     work=null;conversations=[];conversation=null;view=null;displayed=null;chapterShown=null;pending=null;
     receipts={};newOptions=null;setReference(null);
+    $('chapter-adopt-feedback').textContent='';
     $('file-search').value='';notice('');locate();renderSidebar();tab('outline');render();focusChat();
   }
   function consume(result) {
@@ -609,6 +650,7 @@
   }
   $('chapter-id').addEventListener('change',()=>{chapterShown={chapterId:$('chapter-id').value};renderChapters();renderFileTree();controls();});
   $('chapter-version').addEventListener('change',()=>{if(chapterShown){chapterShown.version=Number($('chapter-version').value);renderChapters();controls();}});
+  $('adopt-chapter').addEventListener('click',event=>adoptChapter(event.currentTarget));
   for(const name of tabs)$(name+'-tab').addEventListener('click',()=>tab(name));
   document.querySelector('.document-tabs').addEventListener('keydown',event=>{
     const visible=tabs.filter(name=>!$(name+'-tab').hidden);

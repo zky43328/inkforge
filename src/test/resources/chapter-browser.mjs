@@ -19,9 +19,10 @@ try{
   const [port,url]=fs.readFileSync(active,'utf8').trim().split(/\r?\n/);
   socket=new WebSocket(`ws://127.0.0.1:${port}${url}`);
   await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject;});
-  let serial=0;const pending=new Map(),errors=[];
+  let serial=0, onAdoptRequest;const pending=new Map(),errors=[];
   socket.onmessage=({data})=>{const message=JSON.parse(data);
     if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails.text);
+    if(message.method==='Fetch.requestPaused' && onAdoptRequest)onAdoptRequest(message.params);
     if(message.id){const listener=pending.get(message.id);pending.delete(message.id);message.error?listener.reject(new Error(JSON.stringify(message.error))):listener.resolve(message.result);}
   };
   const cdp=(method,params={},sessionId)=>new Promise((resolve,reject)=>{const id=++serial;pending.set(id,{resolve,reject});socket.send(JSON.stringify({id,method,params,sessionId}));});
@@ -65,7 +66,21 @@ try{
   await send('修改开场');
   assert.equal(await evaluate("document.querySelector('#chapter-version').options.length"),2);
   assert.match(await evaluate("document.querySelector('#chapter-status').textContent"),/待审阅/);
-  await send('采用当前第二版');
+  const selectChapterVersion=version=>evaluate(`document.querySelector('#chapter-version').value='${version}';document.querySelector('#chapter-version').dispatchEvent(new Event('change'))`);
+  const adoptButton="document.querySelector('#adopt-chapter')";
+  const adoptedFeedback="document.querySelector('#chapter-adopt-feedback')";
+  const clickAdopt=()=>evaluate(`${adoptButton}.click();${adoptButton}.click();${adoptButton}.disabled`);
+  await selectChapterVersion(1);
+  assert.equal(await evaluate(`${adoptButton}.hidden`),true);
+  await selectChapterVersion(2);
+  assert.equal(await evaluate(`${adoptButton}.hidden`),false);
+  const messagesBeforeAdopt=await evaluate("document.querySelector('#messages').children.length");
+  assert.equal(await clickAdopt(),true);
+  await wait("document.body.dataset.busy==='false'");
+  assert.equal(await evaluate("document.querySelector('#messages').children.length"),messagesBeforeAdopt+2);
+  assert.match(await evaluate(`${adoptedFeedback}.textContent`),/已采用第 1 章第 2 版/);
+  assert.match(await evaluate("document.querySelector('#messages').lastElementChild.textContent"),/已采用第 1 章第 2 版/);
+  assert.equal(await evaluate(`${adoptButton}.hidden`),true);
   assert.match(await evaluate("document.querySelector('#chapter-status').textContent"),/当前采用稿/);
   assert.equal(await evaluate("document.querySelector('#manuscript-tab').hidden"),false);
   assert.match(await evaluate("document.querySelector('#plot-summary').textContent"),/1 \/ 3/);
@@ -98,7 +113,32 @@ try{
   assert.doesNotMatch(await evaluate("document.querySelector('#manuscript-content').textContent"),/第3次/);
   await evaluate("Array.from(document.querySelectorAll('#file-tree button')).find(button=>button.title.startsWith('第 2 章')).click()");
   assert.match(await evaluate("document.querySelector('#chapter-status').textContent"),/第 2 章第 1 版/);
-  await send('采用第二章');
+  const secondAdopt=await evaluate(`({
+    conversationId:new URL(location.href).searchParams.get('conversationId'),
+    chapterId:document.querySelector('#chapter-id').value,
+    version:Number(document.querySelector('#chapter-version').value)
+  })`);
+  const adoptUrl=`${origin}/works/${work}/chapters/adopt`;
+  // Adopt the draft externally after the browser clicks, before its request reaches Spring.
+  const externalAdoption=new Promise((resolve,reject)=>{
+    onAdoptRequest=async({requestId,request})=>{
+      try {
+        assert.deepEqual(JSON.parse(request.postData),secondAdopt);
+        const response=await fetch(adoptUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(secondAdopt)});
+        assert.equal(response.status,200,await response.text());
+        resolve();
+      } catch(error) { reject(error); }
+      finally { await cdp('Fetch.continueRequest',{requestId},sessionId); }
+    };
+  });
+  await cdp('Fetch.enable',{patterns:[{urlPattern:adoptUrl,requestStage:'Request'}]},sessionId);
+  assert.equal(await clickAdopt(),true);
+  await externalAdoption;
+  await wait("document.body.dataset.busy==='false'");
+  await cdp('Fetch.disable',{},sessionId);
+  assert.match(await evaluate(`${adoptedFeedback}.textContent`),/没有可采用的当前待审稿.*已刷新正文/);
+  assert.match(await evaluate("document.querySelector('#chapter-status').textContent"),/当前采用稿/);
+  assert.equal(await evaluate(`${adoptButton}.hidden`),true);
   await evaluate("document.querySelector('#outline-tab').click();document.querySelector('#plot-progress').open=true");
   assert.match(await evaluate("document.querySelector('#plot-summary').textContent"),/2 \/ 3/);
   assert.match(await evaluate("document.querySelector('#plot-list li:nth-child(2)').textContent"),/待写或核对/);
@@ -162,5 +202,5 @@ try{
   const screenshot=await cdp('Page.captureScreenshot',{format:'png'},sessionId);
   fs.writeFileSync(path.join(output,'chapter-workflow.png'),Buffer.from(screenshot.data,'base64'));
   fs.writeFileSync(path.join(output,'acceptance.json'),JSON.stringify({mode:'SCRIPTED_OFFLINE_MODEL',paidCalls:0,workId:work,turns,passed:true,downloadFormats:['md','txt'],browserErrors:errors},null,2));
-  console.log('PASS Chrome: new work, discussion, outline, revise, adopt, platform, chapters, manuscript downloads, reload, restore, stale revision, plot links and draft checks.');
+  console.log('PASS Chrome: pending chapter adoption, stale adoption refresh, manuscript downloads, reload, restore, plot links and draft checks.');
 }finally{if(socket)socket.close();browser.kill();}

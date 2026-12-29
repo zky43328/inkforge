@@ -195,6 +195,9 @@ try {
   assert.equal((await api(`/works/${work.id}/outlines`)).data[0].status,'PENDING_REVIEW');
   assert.match(await evaluate("document.querySelector('#outline-content').textContent"),/老车站/);
   assert.equal(await evaluate("document.querySelectorAll('#outline-content h2').length"),3);
+  await evaluate("document.querySelector('#chapter-tab').click()");
+  assert.equal(await evaluate("document.querySelector('#adopt-chapter').hidden"),true);
+  await evaluate("document.querySelector('#outline-tab').click()");
   assert.match(await evaluate("document.querySelector('#messages .turn-activity').textContent"),/browser-emotion.*第 1 版待审稿/);
   assert.match(await evaluate("document.querySelector('#messages .turn-activity').textContent"),/browser-opening/);
   assert.doesNotMatch(await evaluate("document.querySelector('#messages .turn-activity').textContent"),/browser-hook/);

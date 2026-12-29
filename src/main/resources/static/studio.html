@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light"><title>拾念 · 写作工作台</title>
-  <link rel="stylesheet" href="./studio.css?v=workbench-4">
+  <link rel="stylesheet" href="./studio.css?v=workbench-5">
   <script>
     function studioScriptUnavailable() {
       const show=()=>{
@@ -16,7 +16,7 @@
     }
   </script>
   <script src="./studio-capabilities.js?v=workbench-4" defer></script>
-  <script src="./studio.js?v=workbench-4" defer onerror="studioScriptUnavailable()"></script>
+  <script src="./studio.js?v=workbench-5" defer onerror="studioScriptUnavailable()"></script>
   <script src="./studio-models.js?v=workbench-3" defer></script>
 </head>
 <body>
@@ -78,8 +78,13 @@
           <p id="plot-note"></p><ol id="plot-list"></ol>
         </details><article id="outline-content" class="manuscript" hidden></article></section>
       <section id="chapter-view" class="document-view" role="tabpanel" aria-labelledby="chapter-tab" hidden>
-        <div class="chapter-toolbar"><label for="chapter-id">章节</label><select id="chapter-id" aria-label="查看章节" disabled></select><label for="chapter-version">版本</label><select id="chapter-version" aria-label="查看章节版本" disabled></select></div>
+        <div class="chapter-toolbar">
+          <label for="chapter-id">章节</label><select id="chapter-id" aria-label="查看章节" disabled></select>
+          <label for="chapter-version">版本</label><select id="chapter-version" aria-label="查看章节版本" disabled></select>
+          <button id="adopt-chapter" class="primary-button" type="button" hidden disabled>采用此稿</button>
+        </div>
         <p id="chapter-status" class="chapter-status" role="status"></p>
+        <p id="chapter-adopt-feedback" class="chapter-status" role="status" aria-atomic="true"></p>
         <div id="chapter-empty" class="document-empty"><span class="page-symbol" aria-hidden="true"></span><h2>等待故事落笔</h2><p>采用大纲并选好平台后，直接告诉我“开始写第一章”。</p></div>
         <details id="chapter-checks" class="plot-panel" hidden>
           <summary id="check-summary"></summary><ul id="check-list"></ul>
