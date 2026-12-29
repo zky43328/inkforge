@@ -33,7 +33,7 @@
     return data;
   }
   window.bindStudioCapabilities?.({
-    api,getWork:()=>work,getNewOptions:()=>newOptions || {outlineSkill:null,tools:[]},
+    api,getWork:()=>work,getNewOptions:()=>newOptions || {skills:[],tools:[]},
     setNewOptions:options=>{newOptions=options;},
     getUnsavedOptions:id=>unsavedWorkOptions.get(id),
     clearUnsavedOptions:id=>unsavedWorkOptions.delete(id)
@@ -146,7 +146,8 @@
       const ref=usage.reference;
       addLine(`${ref.used?'已提供给模型':'本轮未读取'} · ${ref.label}`);
     }
-    if(usage?.outlineSkill)addLine(`大纲 Skill · ${usage.outlineSkill.id} · ${usage.outlineSkill.version}`);
+    for(const skill of usage?.skillUses || [])addLine(`Skill · ${skill.id} · ${skill.version}`);
+    if(!usage?.skillUses && usage?.outlineSkill)addLine(`大纲 Skill · ${usage.outlineSkill.id} · ${usage.outlineSkill.version}`);
     const toolStatus={OK:'完成',ALREADY_READ:'已读',TOOL_FAILED:'执行失败',MCP_ERROR:'服务调用失败',MCP_CHANGED:'服务工具已变化'};
     for(const call of usage?.tools || [])addLine(`MCP · ${call.name} · ${toolStatus[call.status] || call.status}`);
     if(draft){

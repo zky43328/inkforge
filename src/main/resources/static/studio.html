@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light"><title>拾念 · 写作工作台</title>
-  <link rel="stylesheet" href="./studio.css?v=workbench-3">
+  <link rel="stylesheet" href="./studio.css?v=workbench-4">
   <script>
     function studioScriptUnavailable() {
       const show=()=>{
@@ -15,8 +15,8 @@
       if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show,{once:true});else show();
     }
   </script>
-  <script src="./studio-capabilities.js?v=workbench-3" defer></script>
-  <script src="./studio.js?v=workbench-3" defer onerror="studioScriptUnavailable()"></script>
+  <script src="./studio-capabilities.js?v=workbench-4" defer></script>
+  <script src="./studio.js?v=workbench-4" defer onerror="studioScriptUnavailable()"></script>
   <script src="./studio-models.js?v=workbench-3" defer></script>
 </head>
 <body>
@@ -150,7 +150,11 @@
   </nav>
   <form id="work-capability-form">
     <p id="capability-work-name"></p>
-    <label for="outline-skill-select">大纲 Skill</label><select id="outline-skill-select"></select>
+    <fieldset class="capability-skills">
+      <legend>启用的 Skill（可多选）</legend>
+      <p id="skill-selection-help">按写作环节自动组合已启用的 Skill。讨论阶段使用对话与已授权工具。</p>
+      <div id="available-skills" aria-describedby="skill-selection-help"></div>
+    </fieldset>
     <fieldset class="capability-tools">
       <legend>创作讨论可用的只读工具</legend>
       <div id="available-tools"></div>
@@ -163,7 +167,9 @@
     <label for="custom-skill-id">Skill ID（与文件的 name 一致）</label>
     <input id="custom-skill-id" maxlength="64" pattern="[a-z0-9]+(-[a-z0-9]+)*" required>
     <label for="custom-skill-file">导入 SKILL.md</label><input id="custom-skill-file" type="file" accept=".md,text/markdown">
-    <label for="custom-skill-source">SKILL.md 内容</label><textarea id="custom-skill-source" rows="8" maxlength="65536" required></textarea>
+    <label for="custom-skill-source">SKILL.md 内容</label>
+    <p id="skill-metadata-help">在 metadata.applies 中填写适用环节（outline、chapter、opening、hook、style）。省略该项时为通用 Skill，适用于大纲与章节生成。</p>
+    <textarea id="custom-skill-source" rows="8" maxlength="65536" aria-describedby="skill-metadata-help" required></textarea>
     <div class="model-actions"><button type="submit">保存自定义 Skill</button></div>
   </form>
   <form id="mcp-service-form" hidden>

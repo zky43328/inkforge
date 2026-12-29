@@ -1,7 +1,10 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const EMPTY = () => ({outlineSkill:null,tools:[]});
+  const EMPTY = () => ({skills:[],tools:[]});
+  const stageLabels = {
+    outline:'大纲',chapter:'章节',opening:'黄金前三章',hook:'钩子',style:'文风'
+  };
 
   window.bindStudioCapabilities = function({api, getWork, getNewOptions, setNewOptions, getUnsavedOptions, clearUnsavedOptions}) {
     const dialog = $('capability-dialog');
@@ -23,10 +26,30 @@
     }
     function renderWork() {
       $('capability-work-name').textContent=target?target.idea:'用于即将新建的作品，发送首条消息时保存。';
-      const select=$('outline-skill-select');
-      select.replaceChildren(new Option('使用拾念默认大纲规则',''));
-      for (const skill of catalog.skills) select.add(new Option(skillLabel(skill),skill.id));
-      select.value=options.outlineSkill || '';
+      const skillList=$('available-skills');
+      const selectedSkills=new Set(options.skills);
+      skillList.replaceChildren();
+      for (const skill of catalog.skills) {
+        const label=document.createElement('label');
+        label.className='skill-option';
+        const input=document.createElement('input');
+        input.type='checkbox';input.value=skill.id;input.checked=selectedSkills.has(skill.id);
+        const details=document.createElement('span');
+        details.className='skill-option-details';
+        const name=document.createElement('span');
+        name.className='skill-option-name';name.textContent=skillLabel(skill);
+        const tags=document.createElement('span');
+        tags.className='skill-applies';
+        const applies=Array.isArray(skill.applies)
+          ? (skill.applies.length?skill.applies.map(stage=>stageLabels[stage] || stage):['通用'])
+          : ['环节未标注'];
+        for (const stage of applies) {
+          const tag=document.createElement('span');
+          tag.className='skill-stage-tag';tag.textContent=stage;tags.append(tag);
+        }
+        details.append(name,tags);label.append(input,details);skillList.append(label);
+      }
+      if (!skillList.firstChild) skillList.textContent='可在「我的 Skill」添加创作技能。';
       const available=$('available-tools');
       const enabled=new Set(options.tools.map(toolKey));
       available.replaceChildren();
@@ -59,7 +82,7 @@
       const skill=catalog.skills.find(item=>item.id===id);
       $('custom-skill-id').value=skill?.id || '';
       $('custom-skill-source').value=skill?.markdown || '';
-      $('custom-skill-source').placeholder='---\nname: my-outline\ndescription: 短篇情绪编排\nmetadata:\n  version: "1"\n---\n\n正文中写下大纲的编排规则。';
+      $('custom-skill-source').placeholder='---\nname: my-outline\ndescription: 短篇情绪编排\nmetadata:\n  version: "1"\n  applies: [outline]\n---\n\n正文中写下大纲的编排规则。';
       $('custom-skill-file').value='';
     }
     function editServer() {
@@ -125,7 +148,8 @@
       event.preventDefault();
       const tools=Array.from($('available-tools').querySelectorAll('input:checked'),input=>JSON.parse(input.value));
       if(tools.length>8){status('一个作品最多可启用 8 个只读工具。');return;}
-      const updated={outlineSkill:$('outline-skill-select').value || null,tools};
+      const skills=Array.from($('available-skills').querySelectorAll('input:checked'),input=>input.value);
+      const updated={skills,tools};
       perform(async()=>{
         if(target) {
           options=await api(workPath(),'PUT',updated);
