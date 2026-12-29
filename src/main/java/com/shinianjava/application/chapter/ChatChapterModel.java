@@ -28,6 +28,7 @@ public final class ChatChapterModel implements ChapterModel {
     private static final String ACTION_PROMPT = BuiltinPrompt.CHAPTER_ACTION.text();
     private static final String GENERATE_PROMPT = BuiltinPrompt.CHAPTER_GENERATE.text();
     private final ModelClient client; private final int budget; private final int maxInputBytes;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private ChapterSemanticRecall semanticRecall;
     public ChatChapterModel(ModelClient client,@Value("${agent.chapter.max-output-tokens:8192}") int budget,
             @Value("${agent.chapter.max-input-bytes:262144}") int maxInputBytes){
         if(budget<=0||maxInputBytes<=0)throw new IllegalArgumentException("章节输入／输出预算必须为正数");
@@ -126,7 +127,8 @@ public final class ChatChapterModel implements ChapterModel {
             List<RecallMatch> recallMatches = List.of();
             var sentExcerpts = new ArrayList<ChapterContinuationRecall.Excerpt>();
             if (decision.action() == Action.GENERATE && "COMPACT".equals(request.historyMode()) && preceding.size() > 1) {
-                var recall = ChapterContinuationRecall.locate(input, preceding, position, author);
+                var recall = semanticRecall == null ? null : semanticRecall.locate(input, preceding, position, author);
+                if (recall == null) recall = ChapterContinuationRecall.locate(input, preceding, position, author);
                 recallMatches = recall.matches();
                 if (!recallMatches.isEmpty()) {
                     for (var excerpt : recall.excerpts()) {
