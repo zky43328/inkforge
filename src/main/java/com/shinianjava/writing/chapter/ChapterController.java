@@ -15,7 +15,24 @@ import java.util.List;
 @RestController @Profile("mysql")
 public class ChapterController {
     private final ChapterStore store;
-    public ChapterController(ChapterStore store){this.store=store;}
+    private final com.shinianjava.application.chapter.ChapterService chapters;
+    public ChapterController(ChapterStore store, com.shinianjava.application.chapter.ChapterService chapters){
+        this.store=store;this.chapters=chapters;
+    }
+
+    public record AdoptRequest(String conversationId, String chapterId, int version) {}
+
+    /** 4b：作者确认采用指定章节版本——“作者点确认才采用”的接口（跳过模型判定）。 */
+    @PostMapping("/works/{workId}/chapters/adopt")
+    public com.shinianjava.application.chapter.ChapterService.Result adopt(@PathVariable String workId,
+            @RequestBody AdoptRequest request) {
+        if (request == null || request.conversationId() == null || request.chapterId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "需要 conversationId、chapterId、version");
+        }
+        return chapters.adopt(workId, request.conversationId(), request.chapterId(), request.version(),
+                "adopt-" + java.util.UUID.randomUUID());
+    }
+
     @GetMapping("/works/{workId}/chapters")
     public List<ChapterModels.Document> list(@PathVariable String workId){return store.read(workId).chapters();}
 
