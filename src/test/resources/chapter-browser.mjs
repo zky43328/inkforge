@@ -70,12 +70,34 @@ try{
   assert.equal(await evaluate("document.querySelector('#manuscript-tab').hidden"),false);
   assert.match(await evaluate("document.querySelector('#plot-summary').textContent"),/1 \/ 3/);
   assert.doesNotMatch(await evaluate("document.querySelector('#check-list').textContent"),/发现信封上的日期/);
+  const attachFirstChapterVersion=async()=>{
+    await evaluate(`(()=>{
+      document.querySelector('#pick-reference').click();
+      const select=document.querySelector('#reference-select');
+      select.selectedIndex=Array.from(select.options).findIndex(option=>option.textContent.startsWith('第 1 章 · 第 1 版'));
+      document.querySelector('#reference-form button[value=attach]').click();
+    })()`);
+    assert.match(await evaluate("document.querySelector('#reference-chip').textContent"),/第 1 章 · 第 1 版/);
+    assert.equal(await evaluate("document.querySelector('#chapter-version').value"),'2');
+  };
+  await attachFirstChapterVersion();
+  await send('只聊引用版本的开场');
+  assert.match(turns.at(-1).reply,/所引用的是第一版/);
+  assert.equal(await evaluate("document.querySelector('#chapter-version').options.length"),2);
+  await attachFirstChapterVersion();
   await send('续写下一章');
+  assert.match(turns.at(-1).reply,/已提供给模型.*第 1 章 · 第 1 版/);
+  assert.match(turns.at(-1).reply,/第 2 章 · 第 1 版待审稿/);
   assert.equal(await evaluate("document.querySelector('#chapter-id').options.length"),2);
-  await evaluate("document.querySelector('#manuscript-tab').click()");
+  await evaluate("document.querySelector('#file-search').value='第 1 章';document.querySelector('#file-search').dispatchEvent(new Event('input'))");
+  assert.equal(await evaluate("document.querySelectorAll('#file-tree button').length"),1);
+  await evaluate("document.querySelector('#file-tree button').click()");
+  assert.match(await evaluate("document.querySelector('#chapter-status').textContent"),/第 1 章第 2 版/);
+  await evaluate("document.querySelector('#file-search').value='';document.querySelector('#file-search').dispatchEvent(new Event('input'));document.querySelector('#open-export').click()");
   assert.match(await evaluate("document.querySelector('#manuscript-warning').textContent"),/待审稿/);
   assert.doesNotMatch(await evaluate("document.querySelector('#manuscript-content').textContent"),/第3次/);
-  await evaluate("document.querySelector('#chapter-tab').click()");
+  await evaluate("Array.from(document.querySelectorAll('#file-tree button')).find(button=>button.title.startsWith('第 2 章')).click()");
+  assert.match(await evaluate("document.querySelector('#chapter-status').textContent"),/第 2 章第 1 版/);
   await send('采用第二章');
   await evaluate("document.querySelector('#outline-tab').click();document.querySelector('#plot-progress').open=true");
   assert.match(await evaluate("document.querySelector('#plot-summary').textContent"),/2 \/ 3/);
@@ -119,6 +141,20 @@ try{
   const afterRestore=await (await fetch(`${manuscriptUrl}?revision=6&format=txt`)).text();
   assert.match(afterRestore,/第2次[\s\S]*第3次/);
   assert.doesNotMatch(afterRestore,/第1次/);
+  const chapterId=await evaluate("document.querySelector('#chapter-id').value");
+  const post=async(route,body)=>fetch(origin+route,{
+    method:'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},
+    body:body===undefined?undefined:JSON.stringify(body)
+  });
+  const other=await (await post('/works',{idea:'隔离作品，用于排除跨作品引用'})).json();
+  const otherChat=await (await post(`/works/${other.id}/conversations`)).json();
+  const otherBase=`/works/${other.id}/conversations/${otherChat.id}`;
+  const foreign=await post(otherBase+'/turns',{
+    operationId:crypto.randomUUID(),content:'聊聊这个版本',expectedMessageCount:0,displayedOutlineVersion:null,
+    reference:{kind:'CHAPTER',chapterId,version:1}
+  });
+  assert.equal(foreign.status,409);
+  assert.deepEqual(await (await fetch(origin+otherBase+'/messages')).json(),[]);
   assert.deepEqual(errors,[]);
   await evaluate("document.querySelector('#outline-tab').click();document.querySelector('#plot-progress').open=true");
   assert.match(await evaluate("document.querySelector('#plot-summary').textContent"),/2 \/ 3/);

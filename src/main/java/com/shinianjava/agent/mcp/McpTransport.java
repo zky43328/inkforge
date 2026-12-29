@@ -13,6 +13,8 @@ public interface McpTransport extends AutoCloseable {
 
     void notify(String method, Map<String, Object> params);
 
+    default void negotiatedProtocol(String version) {}
+
     @Override
     void close();
 }

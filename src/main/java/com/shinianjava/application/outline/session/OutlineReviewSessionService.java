@@ -333,13 +333,13 @@ public final class OutlineReviewSessionService {
         if (publishClarificationMessage && committed.decision().action() == OutlineAdoptionAction.REVISE
                 && explanation != null) {
             replyText = explanation + "\n\n已生成第 " + committed.changedVersion().version()
-                    + " 版待审大纲，放在右侧供你审阅；旧版本保留，尚未采用。";
+                    + " 版待审大纲，可在「大纲」中审阅；旧版本保留，尚未采用。";
         }
         if(replyText==null && publishClarificationMessage){
             var changed=committed.changedVersion();
             replyText=switch(committed.decision().action()){
                 case ADOPT -> "已采用第 "+changed.version()+" 版大纲。接下来想投哪个平台和频道？目前支持知乎通用、知乎女频、知乎男频，直接告诉我就好。";
-                case REVISE -> "按你的意见生成了第 "+changed.version()+" 版待审大纲，已放在右侧。之前的版本会保留；看看这次是否符合你的预期。";
+                case REVISE -> "按你的意见生成了第 "+changed.version()+" 版待审大纲，可以在「大纲」中查看。之前的版本会保留；看看这次是否符合你的预期。";
                 default -> committed.decision().message();
             };
         }

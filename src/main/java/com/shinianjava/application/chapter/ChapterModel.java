@@ -32,5 +32,6 @@ public interface ChapterModel {
         public Draft { evidence = List.copyOf(evidence); }
     }
     Decision interpret(Input input);
+    default String replyToDiscussion(Input input, Decision decision) { return decision.reply(); }
     Draft generate(Input input,Decision decision,List<Version> preceding,Version base,int chapterPosition);
 }

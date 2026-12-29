@@ -6,6 +6,7 @@ import com.shinianjava.application.persistence.WorkflowStore;
 
 import com.shinianjava.agent.routing.studio.StudioIntentInterpreter;
 import com.shinianjava.agent.context.DialogueContext;
+import com.shinianjava.agent.context.StudioTurnResources;
 import com.shinianjava.agent.harness.DialogueAgent;
 import com.shinianjava.agent.harness.ToolRunFailure;
 import com.shinianjava.conversation.model.ChatMessage;
@@ -41,6 +42,7 @@ public final class StudioDialogueService {
     private final StudioIntentInterpreter interpreter;
     private final DialogueAgent dialogue;
     private final WorkService works;
+    private final StudioCapabilityService capabilities;
     private final Object lock=new Object();
     private final Map<Key,Operation> operations=new HashMap<>();
     private final Map<Scope,State> states=new HashMap<>();
@@ -79,10 +81,10 @@ public final class StudioDialogueService {
     public StudioDialogueService(WorkConversationService conversations,WorkRequirementService requirements,
             OutlineVersionService outlines,CreativeTurnService creative,RequirementChangeAnswerService answers,
             OutlineReviewSessionService reviews,PublicationService publication,StudioIntentInterpreter interpreter,
-            DialogueAgent dialogue, WorkService works) {
+            DialogueAgent dialogue, WorkService works, StudioCapabilityService capabilities) {
         this.conversations=conversations;this.requirements=requirements;this.outlines=outlines;this.creative=creative;
         this.answers=answers;this.reviews=reviews;this.publication=publication;this.interpreter=interpreter;
-        this.dialogue=dialogue;this.works=works;
+        this.dialogue=dialogue;this.works=works;this.capabilities=capabilities;
     }
     public StudioTurnResult read(String work,String conversation) {
         conversations.getForWork(work,conversation);
@@ -114,6 +116,7 @@ public final class StudioDialogueService {
         var required=requirements.getSnapshot(work);
         var before=conversations.getMessages(work,conversation);
         var basis=outlines.freezeReview(work);
+        var resources=capabilities.resources(work, resolveReference(work, basis, request.reference()));
         Operation operation=requirements.commitIfRequirementsUnchanged(work,required.version(),()->
                 conversations.commitIfMessagesUnchanged(work,conversation,before,()->{
                     synchronized(lock) {
@@ -127,13 +130,14 @@ public final class StudioDialogueService {
                         if(operations.size()>=1024)throw conflict("当前运行的对话操作记录已满，请规划持久化后继续");
                         return outlines.commitIfUnchanged(basis,()->{
                             var op=new Operation(request,before.size(),basis,required.version(),state);
+                            op.resources=resources;
                             conversations.addUserMessage(work,conversation,request.content());
                             saveState(work,conversation,state);state.active=key;operations.put(key,op);return op;
                         });
                     }
                 }));
         synchronized(lock){if(operation.result!=null)return operation.result;}
-        try {
+        try (var scope=operation.resources.open()) {
             State state=operation.state;
             String outcome="COMPLETED";StudioTurnResult.Error error=null;
             if(state.requirementQuestion!=null) {
@@ -144,14 +148,14 @@ public final class StudioDialogueService {
                     state.continuation=answerRequest;outcome="PARTIAL";
                     error=new StudioTurnResult.Error(result.continuationError().causeCode(),
                             "新要求已保存，后续步骤未完成："+result.continuationError().detail());
-                } else consumeCreative(work,conversation,result.nextTurn(),state,operation.source);
+                } else consumeCreative(work,conversation,result.nextTurn(),operation);
             } else if(state.clarification!=null) {
                 review(work,conversation,operation,state.clarification);
             } else if(operation.basis.target()==null) {
                 var result = creative.advanceForStudio(work, conversation,
                         new CreativeTurnRequest(child(request.operationId()), operation.source), dialogue);
                 operation.dialogueTrace = result.dialogueTrace();
-                consumeCreative(work, conversation, result, state, operation.source);
+                consumeCreative(work, conversation, result, operation);
                 if (result.decisionFailureCode() != null) {
                     outcome = "PARTIAL";
                     error = new StudioTurnResult.Error(result.decisionFailureCode().name(),
@@ -182,8 +186,19 @@ public final class StudioDialogueService {
                     }
                     case CHAPTER -> {
                         if(chapters==null)reply(work,conversation,"章节保存需要MySQL模式，请从MySQL工作台打开作品后继续。",operation.source);
-                        else chapters.execute(work,conversation,new com.shinianjava.application.chapter.ChapterService.Command(
-                                child(request.operationId()),operation.source,request.displayedChapter()));
+                        else {
+                            var result=chapters.execute(work,conversation,new com.shinianjava.application.chapter.ChapterService.Command(
+                                    child(request.operationId()),operation.source,request.displayedChapter()));
+                            for(var chapter:result.library().chapters()){
+                                var pending=chapter.find(chapter.pendingVersion());
+                                if(pending!=null && conversation.equals(pending.sourceConversationId())
+                                        && pending.sourceMessageIndex()==operation.source) {
+                                    operation.draft=new StudioTurnResult.Draft(new StudioTurnResources.ReferenceId("CHAPTER",chapter.id(),pending.version()),
+                                            "第 "+chapter.position()+" 章 · 第 "+pending.version()+" 版待审稿");
+                                    break;
+                                }
+                            }
+                        }
                     }
                     case MANUSCRIPT -> {
                         return showManuscript(work, conversation, operation, messages);
@@ -218,8 +233,8 @@ public final class StudioDialogueService {
                     throw conflict("正文已更新，请刷新后查看正式全文");
                 }
             }
-            String text = available ? "右侧全文按章节顺序显示已采用稿。你可以下载 Markdown 或 TXT。"
-                    : "还没有已采用的章节。采用第一章后，就可以在右侧查看并下载正式全文。";
+            String text = available ? "「全文」按章节顺序显示已采用稿。你可以下载 Markdown 或 TXT。"
+                    : "还没有已采用的章节。采用第一章后，就可以查看并下载正式全文。";
             return commitReply(work, conversation, op, text, available ? "manuscript" : null);
         });
         markFinished(op, result);
@@ -242,7 +257,7 @@ public final class StudioDialogueService {
 
     private StudioTurnResult commitReply(String work, String conversation, Operation op, String text, String focus) {
         reply(work, conversation, text, op.source);
-        var committed = snapshot(work, conversation, op.request.operationId(), "COMPLETED", null, op.dialogueTrace, focus);
+        var committed = withActivity(snapshot(work, conversation, op.request.operationId(), "COMPLETED", null, op.dialogueTrace, focus),op);
         saveState(work, conversation, op.state);
         return journal == null ? committed : journal.checkpoint(committed);
     }
@@ -285,7 +300,7 @@ public final class StudioDialogueService {
             var result=answers.answer(work,conversation,new RequirementChangeAnswerRequest(child(operationId),saved.questionId(),saved.sourceMessageIndex()));
             if(result.continuationError()!=null)return finish(work,conversation,op,"PARTIAL",
                     new StudioTurnResult.Error(result.continuationError().causeCode(),result.continuationError().detail()));
-            state.continuation=null;consumeCreative(work,conversation,result.nextTurn(),state,op.source);
+            state.continuation=null;consumeCreative(work,conversation,result.nextTurn(),op);
             return finish(work,conversation,op,"COMPLETED",null);
         } catch(RuntimeException e){return finish(work,conversation,op,"FAILED",error(e));}
     }
@@ -294,19 +309,23 @@ public final class StudioDialogueService {
                 child(op.request.operationId()),op.source,clarification));
         op.state.clarification=result.clarification()!=null && result.clarification().status()
                 ==com.shinianjava.conversation.clarification.OutlineClarification.Status.WAITING?result.clarification().id():null;
-        if(result.assistantMessage()!=null)return;
         var changed=result.review().changedVersion();
+        if(changed!=null && changed.status()==OutlineVersionStatus.PENDING_REVIEW)op.draft=outlineDraft(changed);
+        if(result.assistantMessage()!=null)return;
         String message=switch(result.review().decision().action()) {
             case ADOPT -> "已采用第 "+changed.version()+" 版大纲。接下来想投哪个平台和频道？目前支持知乎通用、知乎女频、知乎男频，直接告诉我就好。";
-            case REVISE -> "按你的意见生成了第 "+changed.version()+" 版待审大纲，已放在右侧。之前的版本会保留；看看这次是否符合你的预期。";
+            case REVISE -> "按你的意见生成了第 "+changed.version()+" 版待审大纲，可以在「大纲」中查看。之前的版本会保留；看看这次是否符合你的预期。";
             default -> result.review().decision().message();
         };
         reply(work,conversation,message,op.source);
     }
-    private void consumeCreative(String work,String conversation,CreativeTurnResult result,State state,int source) {
+    private void consumeCreative(String work,String conversation,CreativeTurnResult result,Operation operation) {
         if(result==null)return;
-        state.requirementQuestion=result.requirementQuestion();
-        if(result.outline()!=null)reply(work,conversation,"第 "+result.outline().version()+" 版大纲已经放在右侧，先供你审阅。哪里不符合预期，直接告诉我；满意后也可以在这里确认采用。",source);
+        operation.state.requirementQuestion=result.requirementQuestion();
+        if(result.outline()!=null){
+            operation.draft=outlineDraft(result.outline());
+            reply(work,conversation,"第 "+result.outline().version()+" 版大纲已生成，已放入「大纲」供你审阅。哪里不符合预期，直接告诉我；满意后也可以在这里确认采用。",operation.source);
+        }
     }
     private void reply(String work,String conversation,String text,int source) {
         var current=conversations.getMessages(work,conversation);
@@ -316,7 +335,7 @@ public final class StudioDialogueService {
     private StudioTurnResult finish(String work,String conversation,Operation op,String outcome,StudioTurnResult.Error error) {
         String id; synchronized(lock){id=op.state.active==null?null:op.state.active.id();}
         StudioTurnResult result;
-        try {result=snapshot(work,conversation,id,outcome,error,op.dialogueTrace,null);}
+        try {result=withActivity(snapshot(work,conversation,id,outcome,error,op.dialogueTrace,null),op);}
         catch(RuntimeException readFailure) {
             result=new StudioTurnResult(id,"FAILED","RECOVERY_REQUIRED",conversations.getMessages(work,conversation),
                     List.of(),null,op.state.continuation!=null,new StudioTurnResult.Error("STATE_READ_FAILED","操作结束，但状态未能完整读取，请刷新核对对话和文稿"));
@@ -326,7 +345,7 @@ public final class StudioDialogueService {
         return result;
     }
     private void markFinished(Operation op, StudioTurnResult result) {
-        synchronized(lock){op.result=result;op.state.active=null;}
+        synchronized(lock){op.result=result;op.resources=null;op.state.active=null;}
     }
     private StudioTurnResult snapshot(String work,String conversation,String id,String outcome,StudioTurnResult.Error error,
                                       ToolRunTrace dialogueTrace, String focus) {
@@ -383,6 +402,36 @@ public final class StudioDialogueService {
                 e instanceof ResponseStatusException s?s.getReason():"本次未完成，请核对消息与文稿状态后再继续");
     }
     private static String child(String id){return "studio:"+UUID.nameUUIDFromBytes(id.getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+    private StudioTurnResources.DocumentReference resolveReference(String work, OutlineReviewSnapshot basis,
+                                                                 StudioTurnResources.ReferenceId id) {
+        if(id==null)return null;
+        String content;
+        String label;
+        if("OUTLINE".equals(id.kind()) && id.chapterId()==null){
+            var outline=basis.history().stream().filter(item->item.version()==id.version()).findFirst()
+                    .orElseThrow(()->conflict("引用的大纲版本不存在于当前作品"));
+            content=outline.content();
+            label="大纲 · 第 "+outline.version()+" 版";
+        }else if("CHAPTER".equals(id.kind()) && id.chapterId()!=null && chapters!=null){
+            var chapter=chapters.read(work).find(id.chapterId());
+            var version=chapter==null?null:chapter.find(id.version());
+            if(version==null)throw conflict("引用的章节版本不存在于当前作品");
+            content=version.content();
+            label="第 "+chapter.position()+" 章 · 第 "+version.version()+" 版";
+        }else throw conflict("无法引用此文稿版本");
+        if(content.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>49152)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"引用的文稿超过本轮引用预算");
+        return new StudioTurnResources.DocumentReference(id,label,content);
+    }
+    private static StudioTurnResult.Draft outlineDraft(OutlineVersion outline) {
+        return new StudioTurnResult.Draft(new StudioTurnResources.ReferenceId("OUTLINE",null,outline.version()),
+                "大纲 · 第 "+outline.version()+" 版待审稿");
+    }
+    private static StudioTurnResult withActivity(StudioTurnResult result, Operation operation) {
+        var usage=operation.resources==null?null:operation.resources.usage(operation.dialogueTrace);
+        return usage==null && operation.draft==null?result:
+                result.withActivity(new StudioTurnResult.Activity(operation.source,usage,operation.draft));
+    }
     private static ResponseStatusException conflict(String message){return new ResponseStatusException(HttpStatus.CONFLICT,message);}
     private record Scope(String work,String conversation){}
     private record Key(String work,String conversation,String id){}
@@ -394,6 +443,8 @@ public final class StudioDialogueService {
         final StudioTurnRequest request;final int source;final OutlineReviewSnapshot basis;final long requirementVersion;final State state;
         StudioTurnResult result;
         ToolRunTrace dialogueTrace;
+        StudioTurnResources resources;
+        StudioTurnResult.Draft draft;
         Operation(StudioTurnRequest request,int source,OutlineReviewSnapshot basis,long requirementVersion,State state){
             this.request=request;this.source=source;this.basis=basis;this.requirementVersion=requirementVersion;this.state=state;
         }

@@ -67,6 +67,15 @@ class MySqlChapterTest {
                 }
                 case "complete", "completeJson" -> {
                     String prompt=invocation.getArgument(0);
+                    if(prompt.startsWith(BuiltinPrompt.STUDIO_DISCUSSION.text()) && prompt.contains("authorSelectedReference")) {
+                        List<com.shinianjava.conversation.model.ChatMessage> messages=invocation.getArgument(1);
+                        var facts=JSON.readTree(messages.get(0).content());
+                        var ref=facts.path("authorSelectedReference");
+                        assertEquals(1,ref.path("id").path("version").asInt());
+                        assertTrue(ref.path("content").asString().contains("第1次完整正文"));
+                        assertEquals(2,facts.path("displayed").path("version").asInt());
+                        yield new ModelCompletion("所引用的是第一版，可以先聊开场的节奏。","stop",false);
+                    }
                     if(prompt.equals(BuiltinPrompt.STUDIO_DISCUSSION.text())) {
                         List<com.shinianjava.conversation.model.ChatMessage> request=invocation.getArgument(1);
                         var facts=JSON.readTree(request.get(0).content());
@@ -79,14 +88,18 @@ class MySqlChapterTest {
                     if(prompt.equals(BuiltinPrompt.OUTLINE_REVISION.text())) {
                         yield new ModelCompletion("# 来信\n## 第一章\n- 情节：收到信\n- 情节：发现信封上的日期\n## 第二章\n- 情节：在车站重逢","stop",false);
                     }
-                    if(prompt.equals(BuiltinPrompt.CHAPTER_GENERATE.text())){
+                    if(prompt.startsWith(BuiltinPrompt.CHAPTER_GENERATE.text())){
                         List<com.shinianjava.conversation.model.ChatMessage> request=invocation.getArgument(1);
                         var generation=JSON.readTree(request.get(0).content());
                         if(action.get().equals("AUTO") && generation.path("chapterPosition").asInt()==2) {
                             assertEquals(2,generation.path("context").path("outline").path("version").asInt());
                             assertEquals("zhihu_yanxuan_female",generation.path("context").path("selection").path("profileId").asString());
                             assertEquals(2,generation.path("preceding").get(0).path("version").asInt());
-                            assertFalse(request.get(0).content().contains("第1次完整正文"));
+                            assertFalse(generation.path("preceding").toString().contains("第1次完整正文"));
+                            var ref=generation.path("authorSelectedReference");
+                            assertEquals("CHAPTER",ref.path("id").path("kind").asString());
+                            assertEquals(1,ref.path("id").path("version").asInt());
+                            assertTrue(ref.path("content").asString().contains("第1次完整正文"));
                         }
                         assertFalse(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive(),"不能持有事务等待模型");
                         int number=generations.incrementAndGet();duringGeneration.get().run();
@@ -127,9 +140,10 @@ class MySqlChapterTest {
                         result.putArray("evidence").addObject().put("messageIndex",currentIndex).put("quote",quote);
                         yield new ModelCompletion(result.toString(),"stop",false);
                     }
-                    String chosen=action.get().equals("AUTO")?switch(quote){case "开始写第一章","续写下一章"->"GENERATE";case "修改开场"->"REVISE";case "采用当前第二版","采用第二章"->"ADOPT";case "恢复第一版"->"RESTORE";default->"CLARIFY";}:action.get();
+                    String chosen=action.get().equals("AUTO")?switch(quote){case "开始写第一章","续写下一章"->"GENERATE";case "修改开场"->"REVISE";case "采用当前第二版","采用第二章"->"ADOPT";case "恢复第一版"->"RESTORE";case "只聊引用版本的开场"->"DISCUSS";default->"CLARIFY";}:action.get();
                     var fields=new LinkedHashMap<String,Object>();
                     if(prompt.equals(BuiltinPrompt.CHAPTER_ACTION.text())){
+                        assertTrue(input.path("authorSelectedReference").isMissingNode(),"作品引用不能进入写入意图判断");
                         fields.put("action",chosen);fields.put("quote",quote);fields.put("reply",chosen.equals("DISCUSS")||chosen.equals("CLARIFY")?"先解释当前章节，等待你另行确认采用。":null);
                         fields.put("explicitAdoption",chosen.equals("ADOPT"));fields.put("hasConditions",conditional.get());
                         fields.put("hasRevisionRequest",chosen.equals("REVISE"));fields.put("restoreVersion",chosen.equals("RESTORE")?1:null);

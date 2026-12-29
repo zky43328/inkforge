@@ -163,7 +163,7 @@ class DialogueStudioTest {
         String request=body("rename-feedback",author,1,1);
         for(int i=0;i<2;i++)mvc.perform(post(prefix(f)+"/turns").contentType("application/json").content(request))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.outcome").value("COMPLETED"))
-                .andExpect(jsonPath("$.messages[2].content").value(feedback+"\n\n已生成第 2 版待审大纲，放在右侧供你审阅；旧版本保留，尚未采用。"));
+                .andExpect(jsonPath("$.messages[2].content").value(feedback+"\n\n已生成第 2 版待审大纲，可在「大纲」中审阅；旧版本保留，尚未采用。"));
         var order=inOrder(revisions,discussions);order.verify(revisions).generate(any(),any());order.verify(discussions).generate(any(),any());
         verify(model,times(1)).chat(anyString(),anyList());
         assertEquals(2,outlines.getHistory(w.id()).size());assertEquals(candidate,outlines.getLatestPending(w.id()).content());

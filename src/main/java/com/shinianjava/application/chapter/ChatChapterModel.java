@@ -3,6 +3,8 @@ package com.shinianjava.application.chapter;
 import com.shinianjava.agent.prompt.BuiltinPrompt;
 import com.shinianjava.agent.context.ConversationMemory;
 import com.shinianjava.agent.context.ChapterMemory;
+import com.shinianjava.agent.context.StudioTurnResources;
+import static com.shinianjava.agent.context.StudioTurnResources.Purpose.REFERENCE;
 import com.shinianjava.memory.chapter.ChapterDigest;
 import com.shinianjava.memory.chapter.ChapterNote;
 
@@ -32,17 +34,11 @@ public final class ChatChapterModel implements ChapterModel {
     }
     public Decision interpret(Input input){
         try{
-            var display = input.displayed();
-            var doc = display == null ? null : input.library().find(display.chapterId());
-            var selected = doc == null ? null : doc.find(display.version());
-            record ActionInput(ConversationMemory.Window memory, int currentAuthorMessageIndex,
-                               Object context, Directory library,
-                               Display displayed, Version selected) {}
-            int currentIndex=input.messages().size()-1;
-            var request = new ActionInput(input.memory(), currentIndex,
-                    ChapterMemory.from(input.context(),input.library()), input.library().directory(), display, selected);
             JsonNode node;
-            try { node=JSON.readTree(client.completeJson(ACTION_PROMPT,taskPayload(request,input.messages())).requireCompleteText()); }
+            try {
+                var messages=taskPayload(JSON.writeValueAsString(actionInput(input)),input.messages());
+                node=JSON.readTree(client.completeJson(ACTION_PROMPT,messages).requireCompleteText());
+            }
             catch(tools.jackson.core.JacksonException e){throw invalid(ModelCallException.FailureCode.INVALID_DECISION_JSON);}
             if(node==null||!node.isObject()||node.size()!=7||!node.path("action").isTextual()||!node.path("quote").isTextual()
                     ||!node.path("explicitAdoption").isBoolean()||!node.path("hasConditions").isBoolean()||!node.path("hasRevisionRequest").isBoolean()
@@ -64,6 +60,32 @@ public final class ChatChapterModel implements ChapterModel {
         catch(InterruptedException e){Thread.currentThread().interrupt();throw invalid().atStage(ModelCallException.Stage.CHAPTER_DECISION);}
         catch(Exception e){throw invalid().atStage(ModelCallException.Stage.CHAPTER_DECISION);}
     }
+
+    @Override public String replyToDiscussion(Input input, Decision decision) {
+        String facts=StudioTurnResources.modelJson(JSON, actionInput(input), REFERENCE);
+        var messages=taskPayload(facts,input.messages());
+        try {
+            return client.complete(StudioTurnResources.prompt(BuiltinPrompt.STUDIO_DISCUSSION.text(),REFERENCE),
+                    messages,2048).requireCompleteText();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw ModelCallException.diagnosed(ModelCallException.FailureCode.MODEL_INTERRUPTED,"章节讨论已中断",e);
+        } catch (java.io.IOException e) {
+            throw ModelCallException.diagnosed(ModelCallException.FailureCode.MODEL_TRANSPORT_FAILED,"章节讨论请求未完成",e);
+        }
+    }
+
+    private record ActionInput(ConversationMemory.Window memory, int currentAuthorMessageIndex,
+                               Object context, Directory library, Display displayed, Version selected) {}
+
+    private static ActionInput actionInput(Input input) {
+        var display=input.displayed();
+        var doc=display==null?null:input.library().find(display.chapterId());
+        var selected=doc==null?null:doc.find(display.version());
+        return new ActionInput(input.memory(),input.messages().size()-1,ChapterMemory.from(input.context(),input.library()),
+                input.library().directory(),display,selected);
+    }
+
     public Draft generate(Input input,Decision decision,List<Version> preceding,Version base,int position){
         try{
             // Only the chosen base and adopted predecessors are sent; old rejected drafts are not continuation context.
@@ -116,12 +138,12 @@ public final class ChatChapterModel implements ChapterModel {
                     if (fits(expanded, author)) request = expanded;
                 }
             }
-            var messages=taskPayload(request,input.messages());
+            var messages=taskPayload(StudioTurnResources.modelJson(JSON,request,REFERENCE),input.messages());
             String wording = request.sourceRecall() == null ? "" : ChapterContinuationRecall.wordingGuidance(request.sourceRecall().excerpts());
             boolean includeWording = !wording.isEmpty() && fits(request, author + wording);
             if (includeWording) messages = List.of(messages.get(0),new ChatMessage("user",wording),messages.get(1));
             String model=client.modelName();long timeout=client.requestTimeoutMillis();
-            var node=JSON.readTree(client.completeJson(GENERATE_PROMPT,messages,budget).requireCompleteText());
+            var node=JSON.readTree(client.completeJson(StudioTurnResources.prompt(GENERATE_PROMPT,REFERENCE),messages,budget).requireCompleteText());
             var usage = new ArrayList<>(compact.stream().map(HistoryEntry::source).toList());
             for (var source : request.preceding()) usage.add(historySource(source, "FULL_TEXT", null));
             var reads = request.sourceRecall() == null ? List.<SourceRange>of() :
@@ -198,19 +220,13 @@ public final class ChatChapterModel implements ChapterModel {
         return List.copyOf(result.values());
     }
     private boolean fits(Object reference,String author) {
-        return (long)JSON.writeValueAsBytes(reference).length+author.getBytes(StandardCharsets.UTF_8).length<=maxInputBytes;
+        return StudioTurnResources.modelBytes(JSON,reference)+author.getBytes(StandardCharsets.UTF_8).length<=maxInputBytes;
     }
-    private List<ChatMessage> payload(Object input){
-        String encoded=JSON.writeValueAsString(input);
-        if(encoded.getBytes(StandardCharsets.UTF_8).length>maxInputBytes)throw new ModelCallException("章节上下文超过本轮预算，未调用模型；不能静默丢弃前文");
-        return List.of(new ChatMessage("user",encoded));
-    }
-    private List<ChatMessage> taskPayload(Object reference,List<ChatMessage> originals){
-        var messages=new ArrayList<>(payload(reference));
-        messages.add(originals.get(originals.size()-1));
-        long bytes=messages.stream().mapToLong(m->m.content().getBytes(StandardCharsets.UTF_8).length).sum();
+    private List<ChatMessage> taskPayload(String facts,List<ChatMessage> originals){
+        var author=originals.get(originals.size()-1);
+        long bytes=(long)facts.getBytes(StandardCharsets.UTF_8).length+author.content().getBytes(StandardCharsets.UTF_8).length;
         if(bytes>maxInputBytes)throw ModelCallException.diagnosed(ModelCallException.FailureCode.MODEL_INPUT_TOO_LARGE,"记忆与本轮原话超过预算，未发送请求");
-        return List.copyOf(messages);
+        return List.of(new ChatMessage("user",facts),author);
     }
     private static ModelCallException invalid(){return ModelCallException.diagnosed(ModelCallException.FailureCode.INVALID_DECISION_VALUE,"章节动作或正文结构不符合约定");}
     private static ModelCallException invalid(ModelCallException.FailureCode code){return ModelCallException.diagnosed(code,"章节判断不符合约定，未执行创作操作");}

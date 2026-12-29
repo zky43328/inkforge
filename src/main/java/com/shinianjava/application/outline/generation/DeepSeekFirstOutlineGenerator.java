@@ -1,6 +1,8 @@
 package com.shinianjava.application.outline.generation;
 
 import com.shinianjava.agent.prompt.BuiltinPrompt;
+import com.shinianjava.agent.context.StudioTurnResources;
+import static com.shinianjava.agent.context.StudioTurnResources.Purpose.OUTLINE_GENERATION;
 
 import com.shinianjava.conversation.model.ChatMessage;
 import com.shinianjava.llm.ModelClient;
@@ -26,7 +28,13 @@ public final class DeepSeekFirstOutlineGenerator implements FirstOutlineGenerato
 
     @Override public String generate(FirstOutlineInput input) {
         try {
-            return client.complete(PROMPT, input.modelMessages(input.modelReference()), maxOutputTokens)
+            String payload = StudioTurnResources.modelJson(MAPPER, input.modelReference(), OUTLINE_GENERATION);
+            var author = input.messages().get(input.messages().size()-1);
+            if (payload.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+                    + author.content().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 262144)
+                throw ModelCallException.diagnosed(ModelCallException.FailureCode.MODEL_INPUT_TOO_LARGE,"首稿上下文超过预算");
+            return client.complete(StudioTurnResources.prompt(PROMPT, OUTLINE_GENERATION),
+                            List.of(new ChatMessage("user",payload),author), maxOutputTokens)
                     .requireCompleteText();
         } catch (ModelCallException e) {
             throw e.atStage(ModelCallException.Stage.OUTLINE_GENERATION);

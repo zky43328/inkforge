@@ -75,7 +75,9 @@ public final class ChapterService {
         var selected=doc==null?null:doc.find(input.displayed().version());
         var action=decision.action();
         if(action==ChapterModel.Action.DISCUSS||action==ChapterModel.Action.CLARIFY){
-            String reply=decision.reply();if(reply==null||reply.isBlank())throw conflict("章节讨论回复为空");
+            String reply=action==ChapterModel.Action.DISCUSS && com.shinianjava.agent.context.StudioTurnResources.hasReference()
+                    ? model.replyToDiscussion(input,decision) : decision.reply();
+            if(reply==null||reply.isBlank())throw conflict("章节讨论回复为空");
             return guard(work,conversation,input,outlineBasis,()->replyAndReceipt(work,conversation,input,reply));
         }
         if(action!=ChapterModel.Action.GENERATE && selected==null)throw conflict("请先在正文面板打开要处理的章节版本");
@@ -141,7 +143,7 @@ public final class ChapterService {
             }
             var version=store.append(work,input.library(),action==ChapterModel.Action.GENERATE?null:doc.id(),conversation,command.sourceMessageIndex(),action.name(),
                     resultDraft.title(),resultDraft.content(),actualBasis,resultDraft.model(),restoreVersion,resultDraft.evidence());
-            String message="第 "+position+" 章第 "+version.version()+" 版"+(action==ChapterModel.Action.RESTORE?"已从历史恢复为新的待审稿":"待审稿已生成")+"，请在右侧正文面板审阅；还没有替换正式稿。";
+            String message="第 "+position+" 章第 "+version.version()+" 版"+(action==ChapterModel.Action.RESTORE?"已从历史恢复为新的待审稿":"待审稿已生成")+"，请在「正文」中审阅；还没有替换正式稿。";
             return replyAndReceipt(work,conversation,input,message);
         });
     }

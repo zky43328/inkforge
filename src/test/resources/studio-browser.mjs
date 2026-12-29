@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
+import {createServer} from 'node:http';
 import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 const [port, output] = process.argv.slice(2);
@@ -22,6 +23,46 @@ const browser = spawn(chrome,['--headless=new','--no-first-run','--no-default-br
   '--disable-background-networking','--remote-debugging-port=0','--remote-allow-origins=*',
   '--user-data-dir='+userData,'about:blank'],{windowsHide:true,stdio:'ignore'});
 let socket;
+const mcpCalls=[];
+const mcp=createServer(async(request,response)=>{
+  try {
+    if(request.method==='DELETE'){
+      assert.equal(request.headers['mcp-session-id'],'browser-fixture');
+      response.writeHead(204).end();return;
+    }
+    let body='';
+    for await(const chunk of request)body+=chunk;
+    const {id,method,params}=JSON.parse(body);
+    if(method!=='initialize'){
+      assert.equal(request.headers['mcp-session-id'],'browser-fixture');
+      assert.equal(request.headers['mcp-protocol-version'],'2025-06-18');
+    }
+    if(method==='notifications/initialized'){response.writeHead(202).end();return;}
+    const schema={type:'object',properties:{q:{type:'string'}}};
+    let result;
+    if(method==='initialize'){
+      response.setHeader('Mcp-Session-Id','browser-fixture');
+      result={protocolVersion:'2025-06-18',capabilities:{tools:{}},serverInfo:{name:'fixture',version:'1'}};
+    }else if(method==='tools/list'){
+      result={tools:[
+        {name:'lookup',description:'查询虚构旧城档案',inputSchema:schema,annotations:{readOnlyHint:true}},
+        {name:'overwrite',inputSchema:schema,annotations:{readOnlyHint:false}}
+      ]};
+    }else{
+      assert.equal(method,'tools/call');
+      mcpCalls.push(params);
+      result={content:[{type:'text',text:'旧城档案只在周一开放。'}],isError:false};
+    }
+    const payload=JSON.stringify({jsonrpc:'2.0',id,result});
+    if(method==='tools/call')response.writeHead(200,{'Content-Type':'text/event-stream'}).end(`event: message\r\ndata: ${payload}\r\n\r\n`);
+    else response.writeHead(200,{'Content-Type':'application/json'}).end(payload);
+  }catch(error){
+    response.writeHead(500).end();
+    console.error(error);
+  }
+});
+await new Promise(resolve=>mcp.listen(0,'127.0.0.1',resolve));
+const mcpEndpoint=`http://127.0.0.1:${mcp.address().port}/mcp`;
 try {
   const active = path.join(userData,'DevToolsActivePort');
   for(let i=0;i<150&&!fs.existsSync(active);i++)await delay(50);
@@ -63,6 +104,50 @@ try {
   pass('首页只有对话输入和文稿预览，无操作模式、采用按钮或平台跳转');
   const empty=await cdp('Page.captureScreenshot',{format:'png'},sessionId);
   fs.writeFileSync(path.join(output,'dialogue-empty.png'),Buffer.from(empty.data,'base64'));
+  const sideWidth=await evaluate("document.querySelector('#sidebar').offsetWidth");
+  const chatWidth=await evaluate("document.querySelector('#chat-panel').offsetWidth");
+  await evaluate("document.querySelector('#resizer-left').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}))");
+  assert.equal(await evaluate("document.querySelector('#sidebar').offsetWidth"),sideWidth+16);
+  const edge=await evaluate("document.querySelector('#resizer-right').getBoundingClientRect().left+5");
+  await cdp('Input.dispatchMouseEvent',{type:'mousePressed',x:edge,y:160,button:'left',buttons:1,clickCount:1},sessionId);
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:edge-24,y:160,button:'left',buttons:1},sessionId);
+  await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',x:edge-24,y:160,button:'left',buttons:0,clickCount:1},sessionId);
+  assert.equal(await evaluate("document.querySelector('#chat-panel').offsetWidth"),chatWidth+24);
+  await cdp('Page.reload',{},sessionId);
+  await wait("document.body.dataset.ready==='true'");
+  assert.equal(await evaluate("document.querySelector('#sidebar').offsetWidth"),sideWidth+16);
+  assert.equal(await evaluate("document.querySelector('#chat-panel').offsetWidth"),chatWidth+24);
+  await evaluate("document.querySelector('#toggle-sidebar').click()");
+  assert.equal(await evaluate("document.querySelector('#sidebar').offsetWidth"),0);
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))");
+  assert.equal(await evaluate("document.activeElement.id"),'file-search');
+  pass('三栏可拖拽及按键调宽，刷新后保留；搜索快捷键可以打开已收起的侧栏');
+  const openCapabilities=async()=>{
+    await evaluate("document.querySelector('#open-capabilities').click()");
+    await wait("document.querySelector('#capability-dialog').open && !document.querySelector('#close-capabilities').disabled");
+  };
+  const closeCapabilities=()=>evaluate("document.querySelector('#close-capabilities').click()");
+  await openCapabilities();
+  const skillSource='---\nname: browser-emotion\ndescription: 测试大纲编排\nmetadata:\n  version: "1"\n---\n\n先列出每幕情绪落点。';
+  await evaluate(`document.querySelector('[data-capability-tab="skills"]').click();
+    const input=document.querySelector('#custom-skill-file');
+    const transfer=new DataTransfer();transfer.items.add(new File([${JSON.stringify(skillSource)}],'SKILL.md'));
+    input.files=transfer.files;input.dispatchEvent(new Event('change'));`);
+  await wait("document.querySelector('#custom-skill-id').value==='browser-emotion'");
+  await evaluate("document.querySelector('#custom-skill-form').requestSubmit()");
+  await wait("document.querySelector('#capability-status').textContent.startsWith('Skill 已保存')");
+  for(const markdown of [skillSource.replace('metadata:','metadata: ['),skillSource+'\n临时改动']){
+    const response=await fetch(origin+'/api/studio/skills',{method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({id:'browser-emotion',markdown})});
+    assert.ok([400,409].includes(response.status));
+  }
+  await evaluate(`document.querySelector('[data-capability-tab="work"]').click();
+    document.querySelector('#outline-skill-select').value='browser-emotion';
+    document.querySelector('#work-capability-form').requestSubmit()`);
+  await wait("document.querySelector('#capability-status').textContent==='已保存作品设置。'");
+  await closeCapabilities();
+  assert.deepEqual((await api('/works')).data,[]);
+  pass('导入自定义 Skill，空白作品可先设置，下次发送时保存');
   // Commit the first chat turn, then drop its response. A reload must recover the same turn through GET.
   intercept=async(p,s)=>{await cdp(p.request.method==='POST'?'Fetch.failRequest':'Fetch.continueRequest',
     p.request.method==='POST'?{requestId:p.requestId,errorReason:'Aborted'}:{requestId:p.requestId},s);};
@@ -71,6 +156,8 @@ try {
   await wait("document.body.dataset.busy==='false' && !document.querySelector('#recovery').hidden");
   const works=(await api('/works')).data;assert.equal(works.length,1);const work=works[0];
   const conversation=(await api(`/works/${work.id}/conversations`)).data[0];const base=`/works/${work.id}/conversations/${conversation.id}`;
+  const capabilities=`/works/${work.id}/capabilities`;
+  assert.deepEqual((await api(capabilities)).data,{outlineSkill:'browser-emotion',tools:[]});
   assert.equal((await api(base+'/messages')).data.length,2);
   await cdp('Fetch.disable',{},sessionId);intercept=null;
   pass('直接发送第一条灵感即创建作品会话，响应丢失也只保存一次消息');
@@ -94,7 +181,10 @@ try {
   assert.equal((await api(`/works/${work.id}/outlines`)).data[0].status,'PENDING_REVIEW');
   assert.match(await evaluate("document.querySelector('#outline-content').textContent"),/老车站/);
   assert.equal(await evaluate("document.querySelectorAll('#outline-content h2').length"),3);
-  pass('对话生成待审大纲并自动更新右侧，安全排版Markdown');
+  assert.match(await evaluate("document.querySelector('#messages .turn-activity').textContent"),/browser-emotion.*第 1 版待审稿/);
+  await evaluate("document.querySelector('#messages .turn-activity button').click()");
+  assert.equal(await evaluate("document.querySelector('#outline-version').value"),'1');
+  pass('对话生成待审大纲并更新文稿面板，安全排版 Markdown');
   await send('为什么要在旧城寻找？');
   assert.match(await evaluate("document.querySelector('#messages').textContent"),/共有的记忆/);
   assert.equal((await api(`/works/${work.id}/outlines`)).data.length,1);
@@ -128,10 +218,63 @@ try {
   const prepared=(await api(base+'/writing-context')).data;assert.equal(prepared.stage,'PREPARED');assert.equal(prepared.outline.version,3);
   assert.equal(prepared.skill.skillId,'zhihu-yanxuan-female');
   pass('自然语言保存知乎女频并可准备对应Skill，全程不离开对话页');
+  await openCapabilities();
+  await evaluate(`document.querySelector('[data-capability-tab="mcp"]').click();
+    document.querySelector('#mcp-service-name').value='旧城服务';
+    document.querySelector('#mcp-service-endpoint').value=${JSON.stringify(mcpEndpoint)};
+    document.querySelector('#probe-mcp').click()`);
+  await wait("document.querySelector('#capability-status').textContent.startsWith('已连接')");
+  assert.match(await evaluate("document.querySelector('#mcp-tool-preview').textContent"),/lookup/);
+  assert.doesNotMatch(await evaluate("document.querySelector('#mcp-tool-preview').textContent"),/overwrite/);
+  await evaluate("document.querySelector('#mcp-service-form').requestSubmit()");
+  await wait("document.querySelector('#capability-status').textContent.startsWith('服务已保存')");
+  await closeCapabilities();
+  const [server]=(await api('/api/studio/capabilities')).data.servers;
+  assert.deepEqual(server.tools.map(tool=>tool.name),['lookup']);
+  const denied=await fetch(origin+capabilities,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    outlineSkill:'browser-emotion',tools:[{serverId:server.id,toolName:'overwrite'}]
+  })});
+  assert.equal(denied.status,400);
   await send('先参考已采用稿，聊聊还有什么走向');
   assert.match(await evaluate("document.querySelector('#messages').lastElementChild.textContent"),/参考已采用的第 3 版/);
   assert.equal((await api(`/works/${work.id}/outlines`)).data.length,3);
+  assert.deepEqual(mcpCalls,[]);
   pass('平台选择后可基于已采用大纲继续讨论，讨论不改变版本');
+  await openCapabilities();
+  await evaluate("document.querySelector('#available-tools input').checked=true;document.querySelector('#work-capability-form').requestSubmit()");
+  await wait("document.querySelector('#capability-status').textContent==='已保存作品设置。'");
+  await closeCapabilities();
+  assert.deepEqual((await api(capabilities)).data.tools,[{serverId:server.id,toolName:'lookup'}]);
+  const referenceOptions=await evaluate("document.querySelector('#pick-reference').click();Array.from(document.querySelector('#reference-select').options, option=>option.textContent)");
+  assert.match(referenceOptions[0],/第 1 版/);
+  await evaluate("document.querySelector('#reference-select').selectedIndex=0;document.querySelector('#reference-form button[value=attach]').click()");
+  assert.match(await evaluate("document.querySelector('#reference-chip').textContent"),/第 1 版/);
+  assert.equal(await evaluate("document.querySelector('#outline-version').value"),'3');
+  await send('参考所引旧版，查一下旧城档案，只讨论');
+  assert.equal(await evaluate("document.querySelector('#reference-chip').hidden"),true);
+  assert.deepEqual(mcpCalls,[{name:'lookup',arguments:{q:'旧城'}}]);
+  const lastReceipt="document.querySelector('#messages .message:last-child .turn-activity')";
+  assert.match(await evaluate(`${lastReceipt}.textContent`),/已提供给模型.*第 1 版.*旧城服务 \/ lookup.*完成/);
+  assert.equal((await api(`/works/${work.id}/outlines`)).data.length,3);
+  await cdp('Page.reload',{},sessionId);
+  await wait("document.body.dataset.ready==='true'");
+  assert.match(await evaluate(`${lastReceipt}.textContent`),/旧城服务 \/ lookup/);
+  const messageCount=(await api(base+'/messages')).data.length;
+  for(const reference of [{kind:'OUTLINE',chapterId:null,version:99},{kind:'CHAPTER',chapterId:'another-work-chapter',version:1}]){
+    const response=await fetch(origin+base+'/turns',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      operationId:crypto.randomUUID(),content:'讨论引用',displayedOutlineVersion:3,expectedMessageCount:messageCount,reference
+    })});
+    assert.equal(response.status,409);
+  }
+  assert.equal((await api(base+'/messages')).data.length,messageCount);
+  await openCapabilities();
+  await evaluate("document.querySelector('#available-tools input').checked=false;document.querySelector('#work-capability-form').requestSubmit()");
+  await wait("document.querySelector('#capability-status').textContent==='已保存作品设置。'");
+  await closeCapabilities();
+  await send('先参考已采用稿，聊聊还有什么走向');
+  assert.equal(await evaluate(lastReceipt),null);
+  assert.equal(mcpCalls.length,1);
+  pass('只读 MCP 逐作品启用，一次真实协议调用；引用原版本、不会改稿，下轮不携带引用');
   await send('回头修改第二幕，加入更自然的误会');
   assert.equal((await api(`/works/${work.id}/outlines/current`)).data.version,3);
   assert.equal((await api(`/works/${work.id}/outlines`)).data.length,4);
@@ -161,8 +304,36 @@ try {
   await evaluate("document.querySelector('#outline-tab').click()");
   await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true},sessionId);
   assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+  const mobileGeometry=await evaluate(`({
+    viewport: visualViewport.width,
+    sendRight: document.querySelector('#send-message').getBoundingClientRect().right,
+    referenceRight: document.querySelector('#pick-reference').getBoundingClientRect().right,
+    capabilitiesRight: document.querySelector('#open-capabilities').getBoundingClientRect().right,
+    settingsRight: document.querySelector('#model-settings').getBoundingClientRect().right
+  })`);
+  assert.ok(mobileGeometry.viewport>=389 && Object.entries(mobileGeometry).every(([key,value])=>key==='viewport'||value<=390),JSON.stringify(mobileGeometry));
+  assert.equal(await evaluate("document.querySelector('#message').getBoundingClientRect().width>0"),true);
+  assert.equal(await evaluate("document.querySelector('#document-panel').offsetWidth"),0);
   await evaluate("document.querySelector('#toggle-document').click()");
   assert.equal(await evaluate("getComputedStyle(document.querySelector('#document-panel')).display"),'flex');
+  await evaluate("document.querySelector('#toggle-sidebar').click()");
+  assert.equal(await evaluate("document.querySelector('#document-panel').inert"),true);
+  await evaluate("document.querySelector('#file-search').value='找不到的文稿';document.querySelector('#file-search').dispatchEvent(new Event('input'))");
+  assert.match(await evaluate("document.querySelector('#file-tree').textContent"),/没有匹配/);
+  await evaluate("document.querySelector('#file-search').value='第 4 版';document.querySelector('#file-search').dispatchEvent(new Event('input'))");
+  assert.equal(await evaluate("document.querySelectorAll('#file-tree button').length"),1);
+  await evaluate("document.querySelector('#file-tree button').click()");
+  assert.equal(await evaluate("document.querySelector('#outline-version').value"),'4');
+  assert.equal(await evaluate("document.querySelector('#sidebar').offsetWidth"),0);
+  assert.equal(await evaluate("document.querySelector('#document-panel').inert"),false);
+  await evaluate("document.querySelector('#open-history').click()");
+  assert.equal(await evaluate("document.activeElement.id"),'outline-version');
+  await evaluate("document.querySelector('#toggle-document').click()");
+  assert.equal(await evaluate("document.activeElement.id"),'message');
+  assert.equal(await evaluate("Math.abs(document.querySelector('#message-scroll').scrollHeight-document.querySelector('#message-scroll').clientHeight-document.querySelector('#message-scroll').scrollTop)<2"),true);
+  const mobile=await cdp('Page.captureScreenshot',{format:'png'},sessionId);
+  fs.writeFileSync(path.join(output,'dialogue-mobile.png'),Buffer.from(mobile.data,'base64'));
+  pass('手机端可打开文稿、筛选大纲、查看历史版本并返回输入框');
   pass('旧模式正文标签说明MySQL入口；窄屏对话和文稿可切换且无横向溢出');
   await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false},sessionId);
   await evaluate("document.querySelector('#new-conversation').click()");
@@ -203,9 +374,13 @@ try {
   fs.writeFileSync(path.join(output,'model-settings.png'),Buffer.from(settingsShot.data,'base64'));
   await evaluate("document.querySelector('#model-cancel').click()");
   pass('再次打开模型设置只读取脱敏配置，取消不修改模型');
+  await api(capabilities,'PUT',{outlineSkill:'browser-emotion',tools:[{serverId:server.id,toolName:'lookup'}]});
+  const second=(await api('/works','POST',{idea:'独立虚构作品'})).data;
+  assert.deepEqual((await api(`/works/${second.id}/capabilities`)).data,{outlineSkill:null,tools:[]});
+  pass('登记库可跨作品选择，授权不会继承到另一部作品');
   assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(output,'spring-browser-verification.json'),JSON.stringify({status:'PASS',
     backend:'actual Spring, isolated temporary data, random loopback port',mock_api:false,scenarios:results.length,results,
     browser_runtime_errors:errors,real_model_calls:0,model_ports:'fixed test doubles'},null,2));
   await cdp('Browser.close').catch(()=>{});
-} finally {if(socket)socket.close();browser.kill();}
+} finally {if(socket)socket.close();browser.kill();mcp.close();}

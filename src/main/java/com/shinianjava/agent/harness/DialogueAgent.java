@@ -2,6 +2,8 @@ package com.shinianjava.agent.harness;
 
 import com.shinianjava.agent.context.DialogueContext;
 import com.shinianjava.agent.context.ConversationMemory;
+import com.shinianjava.agent.context.StudioTurnResources;
+import static com.shinianjava.agent.context.StudioTurnResources.Purpose.REFERENCE;
 import com.shinianjava.agent.prompt.BuiltinPrompt;
 import com.shinianjava.agent.tool.outline.AcceptedOutlineTool;
 import com.shinianjava.llm.ModelClient;
@@ -39,7 +41,8 @@ public final class DialogueAgent {
         this.tools = List.copyOf(tools);
     }
 
-    public boolean supported() { return model.supportsToolCalling() && !tools.isEmpty(); }
+    public boolean supported() { return model.supportsToolCalling()
+            && (!tools.isEmpty() || !StudioTurnResources.discussionTools().isEmpty()); }
 
     /** User-facing reply; a plain response has no fabricated tool trace. */
     public record Response(String text, ToolLoop.Result toolResult, Runnable basisCheck) {
@@ -77,6 +80,10 @@ public final class DialogueAgent {
             String name = executor.definition().name();
             if (allowed.putIfAbsent(name, executor) != null) throw new IllegalStateException("重复的对话工具 " + name);
         }
+        for (var entry : StudioTurnResources.discussionTools().entrySet()) {
+            if (allowed.putIfAbsent(entry.getKey(), entry.getValue()) != null)
+                throw new IllegalStateException("重复的对话工具 " + entry.getKey());
+        }
         return java.util.Collections.unmodifiableMap(allowed);
     }
 
@@ -93,7 +100,7 @@ public final class DialogueAgent {
         if (accepted != null) versions.put("acceptedOutline", (long) accepted.version());
         var prompt = BuiltinPrompt.STUDIO_DISCUSSION;
         var task = new ToolLoop.Task(UUID.randomUUID().toString(), context.work().id(), context.conversationId(),
-                messages.get(messages.size() - 1).content(), prompt.text(), messages, null,
+                messages.get(messages.size() - 1).content(), StudioTurnResources.prompt(prompt.text(), REFERENCE), messages, null,
                 "studio-discussion", prompt.version(), null, versions);
         return loop.run(task, allowed, checkBasis);
     }
@@ -103,7 +110,7 @@ public final class DialogueAgent {
         var messages = discussionMessages(context, discussionTask);
         checkBasis.run();
         try {
-            String reply = model.complete(BuiltinPrompt.STUDIO_DISCUSSION.text(), messages,
+            String reply = model.complete(StudioTurnResources.prompt(BuiltinPrompt.STUDIO_DISCUSSION.text(), REFERENCE), messages,
                     loop.limits().maxOutputTokens()).requireCompleteText();
             checkBasis.run();
             return reply;
@@ -122,7 +129,7 @@ public final class DialogueAgent {
         var facts = new Facts(context.work().idea(), context.requirements().requirements(), context.outlines().target(),
                 accepted == null ? null : accepted.version(), java.util.Objects.requireNonNull(discussionTask).guidance(),
                 context.memory());
-        String initial = json.writeValueAsString(facts);
+        String initial = StudioTurnResources.modelJson(json, facts, REFERENCE);
         long bytes = initial.getBytes(StandardCharsets.UTF_8).length;
         var messages = new ArrayList<ChatMessage>();
         messages.add(new ChatMessage("user", initial));

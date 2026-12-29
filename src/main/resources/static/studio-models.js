@@ -22,7 +22,7 @@
       $('model-preset').add(new Option((p.id===catalog.activeProfileId?'当前 · ':'')+label(p),p.id));
     }
     quick.value=catalog.activeProfileId;quick.disabled=saving;
-    button.textContent='模型设置';button.title='当前：'+label(active());
+    button.title='当前：'+label(active());
     if(editing===null){$('model-preset').add(new Option('新增配置（尚未保存）',''));$('model-preset').value='';}
     else $('model-preset').value=editing;
   }
@@ -95,7 +95,7 @@
       finally{request.apiKey=null;}
       const selected=editing?catalog.profiles.find(p=>p.id===editing):catalog.profiles.find(p=>!oldIds.has(p.id));
       fill(selected);
-      $('model-error').textContent=editing===catalog.activeProfileId?'已保存，之后发起的请求使用更新后的配置。':'已保存。点“切换到此模型”启用，或关闭后从顶部列表切换。';
+      $('model-error').textContent=editing===catalog.activeProfileId?'已保存，之后发起的请求使用更新后的配置。':'已保存。点“切换到此模型”启用，或关闭后从对话输入框旁切换。';
       status('当前模型：'+label(active()));
     });
   });

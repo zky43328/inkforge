@@ -12,7 +12,7 @@ import java.util.Objects;
 /** 极简 MCP 客户端：initialize 握手 → tools/list 发现工具 → tools/call 调用工具。 */
 public final class McpClient implements AutoCloseable {
     private record ToolsList(List<ToolDef> tools) {}
-    private record ToolDef(String name, String description, JsonNode inputSchema) {}
+    private record ToolDef(String name, String description, JsonNode inputSchema, JsonNode annotations) {}
     private record ToolCallResult(List<Content> content, Boolean isError) {}
     private record Content(String type, String text) {}
 
@@ -26,11 +26,18 @@ public final class McpClient implements AutoCloseable {
     }
 
     public void initialize() {
-        transport.request(nextId++, "initialize", Map.of(
-                "protocolVersion", "2024-11-05",
+        initialize("2024-11-05");
+    }
+
+    public String initialize(String version) {
+        var result = transport.request(nextId++, "initialize", Map.of(
+                "protocolVersion", version,
                 "capabilities", Map.of(),
                 "clientInfo", Map.of("name", "inkforge", "version", "1.0")));
+        String negotiated = result.path("protocolVersion").asString();
+        transport.negotiatedProtocol(negotiated);
         transport.notify("notifications/initialized", Map.of());
+        return negotiated;
     }
 
     public List<McpTool> listTools() {
@@ -39,7 +46,8 @@ public final class McpClient implements AutoCloseable {
         var tools = new ArrayList<McpTool>();
         for (var def : parsed.tools()) {
             String schema = def.inputSchema() == null ? "{}" : def.inputSchema().toString();
-            tools.add(new McpTool(def.name(), def.description(), schema));
+            var hint = def.annotations() == null ? null : def.annotations().get("readOnlyHint");
+            tools.add(new McpTool(def.name(), def.description(), schema, hint != null && hint.isBoolean() && hint.asBoolean()));
         }
         return List.copyOf(tools);
     }

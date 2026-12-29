@@ -10,16 +10,23 @@ import com.shinianjava.application.discussion.*;
 import com.shinianjava.application.discussion.creation.*;
 import com.shinianjava.application.outline.generation.*;
 import com.shinianjava.application.requirement.change.*;
+import com.shinianjava.application.studio.StudioCapabilityService;
+import com.shinianjava.agent.prompt.BuiltinPrompt;
+import com.shinianjava.agent.skill.SkillCatalog;
+import com.shinianjava.conversation.model.ChatMessage;
+import com.shinianjava.writing.work.WorkService;
 import com.shinianjava.writing.outline.OutlineAdoptionAction;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.nio.file.*;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -38,7 +45,8 @@ class StudioBrowserIT {
     @MockitoBean ModelClient provider;
     @MockitoBean StudioIntentInterpreter domains;
     @MockitoBean CreativeTurnInterpreter creative;
-    @MockitoBean FirstOutlineGenerator firstOutline;
+    @Autowired WorkService works;
+    @Autowired SkillCatalog skills;
     @MockitoBean OutlineIntentInterpreter outlineIntents;
     @MockitoBean OutlineRevisionGenerator revisions;
     @MockitoBean OutlineDiscussionGenerator discussions;
@@ -55,12 +63,12 @@ class StudioBrowserIT {
             return new CreativeTurnDecision("creative-turn-v2",index==0?CreativeTurnDecision.Action.ASK_DETAILS:CreativeTurnDecision.Action.GENERATE_OUTLINE,
                     "固定浏览器夹具",index==0?"希望这个寻找亲人的故事怎样结尾？":null,List.of(),List.of(),List.of());
         });
-        when(firstOutline.generate(any())).thenReturn("# 来自未来的信\n\n## 第一幕 · 一封旧信\n邮递员林舟收到了一封来自未来的信。信里提到了他失散多年的妹妹。\n\n## 第二幕 · 沿着记忆寻找\n林舟走进旧城，沿着信上的线索寻找妹妹。\n\n## 第三幕 · 再次重逢\n在老车站，兄妹终于相认。\n\n**故事基调**：温暖，克制，带一点悬念。");
         // Exact phrases below are TEST FIXTURES, not production keyword classifiers.
         when(domains.interpret(any())).thenAnswer(call->{StudioIntentInterpreter.Input i=call.getArgument(0);
             String text=i.messages().get(i.messages().size()-1).content();
             if(text.equals("知乎") || text.equals("知乎女频"))return new StudioIntentInterpreter.Decision(StudioIntentInterpreter.Route.PLATFORM_SELECTION,text,null);
-            if(text.equals("先参考已采用稿，聊聊还有什么走向"))return new StudioIntentInterpreter.Decision(StudioIntentInterpreter.Route.CHAT,text,"先讨论已有大纲。");
+            if(text.equals("先参考已采用稿，聊聊还有什么走向") || text.equals("参考所引旧版，查一下旧城档案，只讨论"))
+                return new StudioIntentInterpreter.Decision(StudioIntentInterpreter.Route.CHAT,text,"先讨论已有大纲。");
             return new StudioIntentInterpreter.Decision(StudioIntentInterpreter.Route.OUTLINE_REVIEW,text,null);
         });
         when(outlineIntents.interpret(any(),any())).thenAnswer(call->outlineIntents.interpret(call.getArgument(0)));
@@ -87,17 +95,48 @@ class StudioBrowserIT {
             boolean selected=text.equals("知乎女频");return new PlatformSelectionDecision(selected?PlatformSelectionDecision.Action.SELECT:PlatformSelectionDecision.Action.ASK_DETAILS,
                     selected?"zhihu_yanxuan_female":null,"固定选择夹具",List.of(new PlatformSelectionDecision.Evidence(i.sourceMessageIndex(),text)));
         });
-        when(provider.complete(anyString(),anyList(),anyInt())).thenReturn(
-                new com.shinianjava.llm.ModelCompletion("希望这个寻找亲人的故事怎样结尾？", "stop", false),
-                new com.shinianjava.llm.ModelCompletion("可以先讨论兄妹重逢时的情绪。", "stop", false));
+        var json = new JsonMapper();
+        when(provider.complete(anyString(),anyList(),anyInt())).thenAnswer(call -> {
+            String prompt = call.getArgument(0);
+            List<ChatMessage> messages = call.getArgument(1);
+            if (prompt.startsWith(BuiltinPrompt.OUTLINE_FIRST.text())) {
+                assertTrue(prompt.contains("authorSelectedOutlineSkill"));
+                var skill = json.readTree(messages.get(0).content()).path("authorSelectedOutlineSkill");
+                assertEquals("browser-emotion", skill.path("skillId").asString());
+                assertEquals("1", skill.path("version").asString());
+                assertTrue(skill.path("instructions").asString().contains("先列出每幕情绪落点"));
+                return new com.shinianjava.llm.ModelCompletion("# 来自未来的信\n\n## 第一幕 · 一封旧信\n邮递员林舟收到了一封来自未来的信。信里提到了他失散多年的妹妹。\n\n## 第二幕 · 沿着记忆寻找\n林舟走进旧城，沿着信上的线索寻找妹妹。\n\n## 第三幕 · 再次重逢\n在老车站，兄妹终于相认。\n\n**故事基调**：温暖，克制，带一点悬念。", "stop", false);
+            }
+            String reply = messages.get(messages.size()-1).content().equals("先讨论结局，不要生成")
+                    ? "可以先讨论兄妹重逢时的情绪。" : "希望这个寻找亲人的故事怎样结尾？";
+            return new com.shinianjava.llm.ModelCompletion(reply, "stop", false);
+        });
         when(provider.supportsToolCalling()).thenReturn(true);
         when(provider.completeWithTools(any(), anyList(), anyList(), anyInt(), anyLong())).thenAnswer(call -> {
             List<ToolMessage> messages = call.getArgument(1);
+            List<ToolDefinition> tools = call.getArgument(2);
             var latest = messages.get(messages.size() - 1);
             if ("tool".equals(latest.role())) {
+                if(latest.content().contains("旧城档案只在周一开放"))
+                    return new ToolModelCompletion(ToolMessage.assistant("旧城档案只在周一开放，可以用原版车站保留一次错过。"), "stop");
                 assertTrue(latest.content().contains("被误读的线索"));
                 return new ToolModelCompletion(ToolMessage.assistant("参考已采用的第 3 版，可以先让误会加深，再在重逢前揭开。"), "stop");
             }
+            var facts=json.readTree(messages.get(0).content());
+            assertTrue(facts.path("authorSelectedOutlineSkill").isMissingNode());
+            var mcp=tools.stream().filter(tool->tool.name().startsWith("mcp_")).toList();
+            if(latest.content().equals("参考所引旧版，查一下旧城档案，只讨论")){
+                var reference=facts.path("authorSelectedReference");
+                assertEquals(1,reference.path("id").path("version").asInt());
+                assertTrue(reference.path("content").asString().contains("沿着记忆寻找"));
+                assertEquals(3,facts.path("displayedOutline").path("version").asInt());
+                assertEquals(1,mcp.size());
+                assertTrue(mcp.get(0).description().contains("lookup"));
+                return new ToolModelCompletion(ToolMessage.assistant(null,
+                        List.of(new ToolCall("browser-mcp", "function", mcp.get(0).name(), "{\"q\":\"旧城\"}"))), "tool_calls");
+            }
+            assertTrue(facts.path("authorSelectedReference").isMissingNode());
+            assertTrue(mcp.isEmpty());
             return new ToolModelCompletion(ToolMessage.assistant(null,
                     List.of(new ToolCall("browser-accepted", "function", "read_accepted_outline", "{}"))), "tool_calls");
         });
@@ -108,11 +147,14 @@ class StudioBrowserIT {
         boolean completed=browser.waitFor(90,TimeUnit.SECONDS);if(!completed)browser.destroyForcibly();
         assertTrue(completed,"Browser timed out: "+log);
         assertEquals(0,browser.exitValue(),()->{try{return Files.readString(log);}catch(Exception e){return log.toString();}});
-        verify(creative,times(3)).interpret(any());verify(firstOutline,times(1)).generate(any());
+        verify(creative,times(3)).interpret(any());
         verify(platforms,times(2)).interpret(any());verify(revisions,times(3)).generate(any(),any());
         verify(discussions,times(5)).generate(any(),any());
-        verify(provider, times(2)).completeWithTools(any(), anyList(), anyList(), anyInt(), anyLong());
-        verify(provider,times(2)).complete(anyString(),anyList(),anyInt());
+        verify(provider, times(6)).completeWithTools(any(), anyList(), anyList(), anyInt(), anyLong());
+        verify(provider,times(3)).complete(anyString(),anyList(),anyInt());
         verifyNoInteractions(requirementAnswers);
+        var reloaded=new StudioCapabilityService(skills,works,STORAGE.resolve("snapshot.json.capabilities.json").toString());
+        assertEquals("1",reloaded.catalog().skills().stream().filter(skill->skill.id().equals("browser-emotion")).findFirst().orElseThrow().version());
+        assertEquals(1,reloaded.catalog().servers().size());
     }
 }

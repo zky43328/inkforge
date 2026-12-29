@@ -83,6 +83,16 @@ public final class SkillCatalog {
         return bundle;
     }
 
+    public static LoadedSkill readCustom(String id, String markdown) {
+        if (id == null || id.length() > 64 || !ID.matcher(id).matches() || markdown == null)
+            throw new IllegalArgumentException("请填写有效的 Skill ID 和 SKILL.md");
+        try {
+            return assemble(id, List.of("SKILL.md"), List.of(markdown.getBytes(StandardCharsets.UTF_8))).skill();
+        } catch (org.yaml.snakeyaml.error.YAMLException failure) {
+            throw new IllegalArgumentException("SKILL.md 开头的 YAML 格式无效", failure);
+        }
+    }
+
     private static void loadExternal(Map<String, Bundle> loaded, String externalDir) {
         if (externalDir == null || externalDir.isBlank()) return;
         Path dir = Path.of(externalDir);

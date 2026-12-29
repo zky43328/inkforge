@@ -1,6 +1,8 @@
 package com.shinianjava.application.outline.generation;
 
 import com.shinianjava.agent.prompt.BuiltinPrompt;
+import com.shinianjava.agent.context.StudioTurnResources;
+import static com.shinianjava.agent.context.StudioTurnResources.Purpose.OUTLINE_GENERATION;
 
 import com.shinianjava.agent.routing.outline.classification.OutlineRoutingObservation;
 import com.shinianjava.conversation.model.ChatMessage;
@@ -22,12 +24,13 @@ public final class DeepSeekOutlineRevisionGenerator implements OutlineRevisionGe
     }
 
     @Override public String generate(OutlineRevisionInput input, OutlineRoutingObservation observation) {
-        String payload = MAPPER.writeValueAsString(input.modelReference());
+        String payload = StudioTurnResources.modelJson(MAPPER, input.modelReference(), OUTLINE_GENERATION);
         if(payload.getBytes(java.nio.charset.StandardCharsets.UTF_8).length+input.messages().get(input.messages().size()-1).content().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>262144)
             throw new ModelCallException("大纲上下文超过预算");
         return observation.measure("REVISION_MODEL_CALL", () -> {
             try {
-                return client.complete(PROMPT, List.of(new ChatMessage("user", payload),input.messages().get(input.messages().size()-1)), maxOutputTokens).requireCompleteText();
+                return client.complete(StudioTurnResources.prompt(PROMPT, OUTLINE_GENERATION),
+                        List.of(new ChatMessage("user", payload),input.messages().get(input.messages().size()-1)), maxOutputTokens).requireCompleteText();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new ModelCallException("大纲修订请求已中断", e);
