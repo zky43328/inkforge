@@ -214,8 +214,26 @@ public final class SkillCatalog {
         if (names.size() > 1) {
             instructions += "\n\n# 已加载的格式参考\n\n" + String.join("\n\n", text.subList(1, text.size()));
         }
-        var skill = new LoadedSkill(id, version, null, null, descriptors, digest(framed.toByteArray()), instructions);
+        var applies = applies(metadata);
+        var skill = new LoadedSkill(id, version, null, null, descriptors, digest(framed.toByteArray()), instructions, applies);
         return new Bundle(skill, Collections.unmodifiableMap(new LinkedHashMap<>(metadata)));
+    }
+
+    /** 适用环节：metadata.applies 可选；缺省表示通用（所有环节都注入）；非法/空/重复则拒绝。 */
+    private static final Set<String> APPLIES = Set.of("outline", "chapter", "opening", "hook", "style");
+
+    private static List<String> applies(Map<?, ?> metadata) {
+        if (!metadata.containsKey("applies")) return List.of();
+        if (!(metadata.get("applies") instanceof List<?> list) || list.isEmpty())
+            throw new IllegalArgumentException("Skill 的 metadata.applies 必须是非空的环节数组");
+        var out = new ArrayList<String>();
+        for (Object item : list) {
+            if (!(item instanceof String stage) || !APPLIES.contains(stage))
+                throw new IllegalArgumentException("Skill 的 metadata.applies 含非法环节：" + item);
+            if (out.contains(stage)) throw new IllegalArgumentException("Skill 的 metadata.applies 环节重复：" + stage);
+            out.add(stage);
+        }
+        return List.copyOf(out);
     }
 
     private static String digest(byte[] bytes) {

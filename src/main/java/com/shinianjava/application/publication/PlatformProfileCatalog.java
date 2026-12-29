@@ -30,7 +30,7 @@ public final class PlatformProfileCatalog {
                 }
                 var skill = bundle.skill();
                 loaded.put(profile.id(), new LoadedSkill(skill.skillId(), skill.version(), PLATFORM, profile.id(),
-                        skill.resources(), skill.bundleSha256(), skill.instructions()));
+                        skill.resources(), skill.bundleSha256(), skill.instructions(), skill.applies()));
             } catch (IllegalArgumentException failure) {
                 throw new IllegalStateException("平台 Skill 不可用：" + profile.id(), failure);
             }
