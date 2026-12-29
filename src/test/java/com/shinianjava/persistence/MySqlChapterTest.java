@@ -408,4 +408,23 @@ class MySqlChapterTest {
             assertFalse(java.nio.file.Files.exists(directory.resolve("legacy.json")));
         }
     }
+    @Test void directAdoptPromotesPendingChapterWithoutCallingModel() throws Exception {
+        generations.set(0);action.set("GENERATE");duringGeneration.set(()->{});finishReason.set("stop");
+        try(var app=open()){
+            var ws=prepare(app);
+            var first=turn(app,ws,"adopt-direct-first","开始写第一章",display(JSON.createObjectNode()));
+            assertEquals("COMPLETED",first.path("outcome").asString(),first.toString());
+            var doc=first.path("chapterLibrary").path("chapters").get(0);
+            assertTrue(doc.path("acceptedVersion").isNull());
+            int version=doc.path("pendingVersion").asInt();
+            var chapters=app.getBean(com.shinianjava.application.chapter.ChapterService.class);
+            int generatedBefore=generations.get();
+            var result=chapters.adopt(ws.work(),ws.conversation(),doc.path("id").asString(),version,"adopt-direct-op");
+            assertEquals("COMPLETED",result.outcome(),String.valueOf(result.reply()));
+            var after=chapters.read(ws.work()).chapters().get(0);
+            assertEquals(Integer.valueOf(version),after.acceptedVersion());
+            assertNull(after.pendingVersion());
+            assertEquals(generatedBefore,generations.get(),"直接采用不应调用正文生成模型");
+        }
+    }
 }
