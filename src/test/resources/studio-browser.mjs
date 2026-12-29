@@ -141,13 +141,27 @@ try {
       body:JSON.stringify({id:'browser-emotion',markdown})});
     assert.ok([400,409].includes(response.status));
   }
+  const selectedSkills=['browser-emotion','browser-hook','browser-opening'];
+  for(const [id,applies] of [['browser-hook',['hook','style']],['browser-opening',['outline','opening','chapter']]]) {
+    await api('/api/studio/skills','PUT',{id,markdown:`---\nname: ${id}\ndescription: 测试适用环节\nmetadata:\n  version: "1"\n  applies: [${applies.join(', ')}]\n---\n\n测试编排规则。`});
+  }
+  await closeCapabilities();
+  await openCapabilities();
+  const skillTags=await evaluate(`Object.fromEntries(Array.from(document.querySelectorAll('#available-skills .skill-option'),label=>
+    [label.querySelector('input').value,Array.from(label.querySelectorAll('.skill-stage-tag'),tag=>tag.textContent)]))`);
+  assert.deepEqual(skillTags['browser-emotion'],['通用']);
+  assert.deepEqual(skillTags['browser-hook'],['钩子','文风']);
+  assert.deepEqual(skillTags['browser-opening'],['大纲','黄金前三章','章节']);
   await evaluate(`document.querySelector('[data-capability-tab="work"]').click();
-    document.querySelector('#outline-skill-select').value='browser-emotion';
+    document.querySelectorAll('#available-skills input').forEach(input=>input.checked=${JSON.stringify(selectedSkills)}.includes(input.value));
     document.querySelector('#work-capability-form').requestSubmit()`);
   await wait("document.querySelector('#capability-status').textContent==='已保存作品设置。'");
   await closeCapabilities();
+  await openCapabilities();
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#available-skills input:checked'),input=>input.value)"),selectedSkills);
+  await closeCapabilities();
   assert.deepEqual((await api('/works')).data,[]);
-  pass('导入自定义 Skill，空白作品可先设置，下次发送时保存');
+  pass('导入自定义 Skill、显示适用环节，空白作品可多选并保留设置，下次发送时保存');
   // Commit the first chat turn, then drop its response. A reload must recover the same turn through GET.
   intercept=async(p,s)=>{await cdp(p.request.method==='POST'?'Fetch.failRequest':'Fetch.continueRequest',
     p.request.method==='POST'?{requestId:p.requestId,errorReason:'Aborted'}:{requestId:p.requestId},s);};
@@ -157,7 +171,7 @@ try {
   const works=(await api('/works')).data;assert.equal(works.length,1);const work=works[0];
   const conversation=(await api(`/works/${work.id}/conversations`)).data[0];const base=`/works/${work.id}/conversations/${conversation.id}`;
   const capabilities=`/works/${work.id}/capabilities`;
-  assert.deepEqual((await api(capabilities)).data,{outlineSkill:'browser-emotion',tools:[]});
+  assert.deepEqual((await api(capabilities)).data,{skills:selectedSkills,tools:[]});
   assert.equal((await api(base+'/messages')).data.length,2);
   await cdp('Fetch.disable',{},sessionId);intercept=null;
   pass('直接发送第一条灵感即创建作品会话，响应丢失也只保存一次消息');
@@ -182,6 +196,8 @@ try {
   assert.match(await evaluate("document.querySelector('#outline-content').textContent"),/老车站/);
   assert.equal(await evaluate("document.querySelectorAll('#outline-content h2').length"),3);
   assert.match(await evaluate("document.querySelector('#messages .turn-activity').textContent"),/browser-emotion.*第 1 版待审稿/);
+  assert.match(await evaluate("document.querySelector('#messages .turn-activity').textContent"),/browser-opening/);
+  assert.doesNotMatch(await evaluate("document.querySelector('#messages .turn-activity').textContent"),/browser-hook/);
   await evaluate("document.querySelector('#messages .turn-activity button').click()");
   assert.equal(await evaluate("document.querySelector('#outline-version').value"),'1');
   pass('对话生成待审大纲并更新文稿面板，安全排版 Markdown');
@@ -232,7 +248,7 @@ try {
   const [server]=(await api('/api/studio/capabilities')).data.servers;
   assert.deepEqual(server.tools.map(tool=>tool.name),['lookup']);
   const denied=await fetch(origin+capabilities,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-    outlineSkill:'browser-emotion',tools:[{serverId:server.id,toolName:'overwrite'}]
+    skills:selectedSkills,tools:[{serverId:server.id,toolName:'overwrite'}]
   })});
   assert.equal(denied.status,400);
   await send('先参考已采用稿，聊聊还有什么走向');
@@ -241,10 +257,11 @@ try {
   assert.deepEqual(mcpCalls,[]);
   pass('平台选择后可基于已采用大纲继续讨论，讨论不改变版本');
   await openCapabilities();
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('#available-skills input:checked'),input=>input.value)"),selectedSkills);
   await evaluate("document.querySelector('#available-tools input').checked=true;document.querySelector('#work-capability-form').requestSubmit()");
   await wait("document.querySelector('#capability-status').textContent==='已保存作品设置。'");
   await closeCapabilities();
-  assert.deepEqual((await api(capabilities)).data.tools,[{serverId:server.id,toolName:'lookup'}]);
+  assert.deepEqual((await api(capabilities)).data,{skills:selectedSkills,tools:[{serverId:server.id,toolName:'lookup'}]});
   const referenceOptions=await evaluate("document.querySelector('#pick-reference').click();Array.from(document.querySelector('#reference-select').options, option=>option.textContent)");
   assert.match(referenceOptions[0],/第 1 版/);
   await evaluate("document.querySelector('#reference-select').selectedIndex=0;document.querySelector('#reference-form button[value=attach]').click()");
@@ -374,9 +391,9 @@ try {
   fs.writeFileSync(path.join(output,'model-settings.png'),Buffer.from(settingsShot.data,'base64'));
   await evaluate("document.querySelector('#model-cancel').click()");
   pass('再次打开模型设置只读取脱敏配置，取消不修改模型');
-  await api(capabilities,'PUT',{outlineSkill:'browser-emotion',tools:[{serverId:server.id,toolName:'lookup'}]});
+  await api(capabilities,'PUT',{skills:selectedSkills,tools:[{serverId:server.id,toolName:'lookup'}]});
   const second=(await api('/works','POST',{idea:'独立虚构作品'})).data;
-  assert.deepEqual((await api(`/works/${second.id}/capabilities`)).data,{outlineSkill:null,tools:[]});
+  assert.deepEqual((await api(`/works/${second.id}/capabilities`)).data,{skills:[],tools:[]});
   pass('登记库可跨作品选择，授权不会继承到另一部作品');
   assert.deepEqual(errors,[]);
   fs.writeFileSync(path.join(output,'spring-browser-verification.json'),JSON.stringify({status:'PASS',
