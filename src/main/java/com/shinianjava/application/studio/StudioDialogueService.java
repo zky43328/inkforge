@@ -246,7 +246,8 @@ public final class StudioDialogueService {
         }
     }
     private static final String ACTION_PROMPT = "你是拾念的创作动作助手。请根据作者最新消息，从提供的工具中选择合适的动作；"
-            + "生成类动作只会产出待审稿，绝不采用或覆盖正式稿；采用/覆盖类动作本轮不提供。若只是闲聊或需要澄清，直接回复文本。";
+            + "生成类动作只会产出待审稿，绝不采用或覆盖正式稿；采用/覆盖类动作你无权执行。"
+            + "若作者想采用或定稿，请明确提示其点击「正文」或「大纲」中对应版本的『采用』按钮。若只是闲聊或需要澄清，直接回复文本。";
     /** 路线B：动作工具 loop（生成待审稿 + 只读）。默认关，仅 studio.routing=action-loop 时进入。 */
     private StudioTurnResult actionLoopTurn(String work,String conversation,Operation operation,
             List<ChatMessage> messages,PublicationSetup setup,ChapterModels.Library library){
