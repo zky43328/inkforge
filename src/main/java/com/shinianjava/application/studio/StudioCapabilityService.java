@@ -33,7 +33,7 @@ import java.util.UUID;
 @Service
 public final class StudioCapabilityService {
     private static final JsonMapper JSON = new JsonMapper();
-    private static final WorkOptions EMPTY = new WorkOptions(null, List.of());
+    private static final WorkOptions EMPTY = new WorkOptions(List.of(), List.of());
     private static final long MAX_FILE_BYTES = 4L * 1024 * 1024;
     private final Path file;
     private final SkillCatalog installed;
@@ -41,11 +41,11 @@ public final class StudioCapabilityService {
     private Document data;
 
     public record CustomSkill(String id, String markdown) {}
-    public record SkillOption(String id, String version, String markdown) {}
+    public record SkillOption(String id, String version, List<String> applies, String markdown) {}
     public record ServerInput(String id, String name, String endpoint) {}
     public record Server(String id, String name, String endpoint, List<McpTool> tools) {}
     public record Grant(String serverId, String toolName) {}
-    public record WorkOptions(String outlineSkill, List<Grant> tools) {}
+    public record WorkOptions(List<String> skills, List<Grant> tools) {}
     public record Catalog(List<SkillOption> skills, List<Server> servers) {}
     public record Document(Map<String, CustomSkill> skills, Map<String, Server> servers,
                            Map<String, WorkOptions> workOptions) {}
@@ -62,11 +62,11 @@ public final class StudioCapabilityService {
         var skills = new LinkedHashMap<String, SkillOption>();
         installed.ids().stream().sorted().forEach(id -> {
             var entry = installed.load(id);
-            skills.put(id, new SkillOption(id, entry.skill().version(), null));
+            skills.put(id, new SkillOption(id, entry.skill().version(), entry.skill().applies(), null));
         });
         data.skills().values().stream().sorted(Comparator.comparing(CustomSkill::id)).forEach(entry -> {
             var skill = SkillCatalog.readCustom(entry.id(), entry.markdown());
-            skills.put(entry.id(), new SkillOption(entry.id(), skill.version(), entry.markdown()));
+            skills.put(entry.id(), new SkillOption(entry.id(), skill.version(), skill.applies(), entry.markdown()));
         });
         return new Catalog(List.copyOf(skills.values()),
                 data.servers().values().stream().sorted(Comparator.comparing(Server::name)).toList());
@@ -118,7 +118,7 @@ public final class StudioCapabilityService {
             servers.put(id, server);
             var options = new HashMap<>(data.workOptions());
             if (previous != null && (!previous.endpoint().equals(server.endpoint()) || !previous.tools().equals(server.tools()))) {
-                options.replaceAll((work, value) -> new WorkOptions(value.outlineSkill(),
+                options.replaceAll((work, value) -> new WorkOptions(value.skills(),
                         value.tools().stream().filter(grant -> !id.equals(grant.serverId())).toList()));
             }
             save(new Document(data.skills(), servers, options));
@@ -133,7 +133,7 @@ public final class StudioCapabilityService {
         var skills = new HashMap<>(data.skills());
         skills.remove(id);
         var options = new HashMap<>(data.workOptions());
-        options.replaceAll((work, value) -> id.equals(value.outlineSkill()) ? new WorkOptions(null, value.tools()) : value);
+        options.replaceAll((work, value) -> new WorkOptions(value.skills().stream().filter(skill -> !id.equals(skill)).toList(), value.tools()));
         save(new Document(skills, data.servers(), options));
         return catalog();
     }
@@ -144,7 +144,7 @@ public final class StudioCapabilityService {
         var servers = new HashMap<>(data.servers());
         servers.remove(id);
         var options = new HashMap<>(data.workOptions());
-        options.replaceAll((work, value) -> new WorkOptions(value.outlineSkill(),
+        options.replaceAll((work, value) -> new WorkOptions(value.skills(),
                 value.tools().stream().filter(grant -> !id.equals(grant.serverId())).toList()));
         save(new Document(data.skills(), servers, options));
         return catalog();
@@ -160,9 +160,10 @@ public final class StudioCapabilityService {
         synchronized (this) {
             if (options == null || options.tools() == null || options.tools().size() > 8)
                 throw bad("请选择有效的作品能力，最多启用 8 个只读工具");
-            if (options.outlineSkill() != null) loadSkill(options.outlineSkill());
+            for (var skillId : options.skills()) loadSkill(skillId);
             for (var grant : options.tools()) findTool(data, grant);
-            var normalized = new WorkOptions(options.outlineSkill(), options.tools().stream().distinct().toList());
+            var normalized = new WorkOptions(options.skills().stream().distinct().toList(),
+                    options.tools().stream().distinct().toList());
             var all = new HashMap<>(data.workOptions());
             if (normalized.equals(EMPTY)) all.remove(workId); else all.put(workId, normalized);
             save(new Document(data.skills(), data.servers(), all));
@@ -172,7 +173,7 @@ public final class StudioCapabilityService {
 
     public synchronized StudioTurnResources resources(String workId, StudioTurnResources.DocumentReference reference) {
         var options = data.workOptions().getOrDefault(workId, EMPTY);
-        var selectedSkill = options.outlineSkill() == null ? null : loadSkill(options.outlineSkill());
+        var selectedSkills = options.skills().stream().map(this::loadSkill).toList();
         var executors = new LinkedHashMap<String, ToolExecutor>();
         for (var grant : options.tools()) {
             var server = data.servers().get(grant.serverId());
@@ -204,7 +205,7 @@ public final class StudioCapabilityService {
             var server = data.servers().get(grant.serverId());
             names.put("mcp_" + StudioTurnResources.toolId(server.id(), grant.toolName()), server.name() + " / " + grant.toolName());
         });
-        return new StudioTurnResources(reference, selectedSkill, executors, names);
+        return new StudioTurnResources(reference, selectedSkills, executors, names);
     }
 
     private synchronized void checkGrant(String workId, Grant grant, Server server) {

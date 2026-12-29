@@ -5,6 +5,7 @@ import com.shinianjava.agent.context.ConversationMemory;
 import com.shinianjava.agent.context.ChapterMemory;
 import com.shinianjava.agent.context.StudioTurnResources;
 import static com.shinianjava.agent.context.StudioTurnResources.Purpose.REFERENCE;
+import static com.shinianjava.agent.context.StudioTurnResources.Purpose.CHAPTER_GENERATION;
 import com.shinianjava.memory.chapter.ChapterDigest;
 import com.shinianjava.memory.chapter.ChapterNote;
 
@@ -138,12 +139,12 @@ public final class ChatChapterModel implements ChapterModel {
                     if (fits(expanded, author)) request = expanded;
                 }
             }
-            var messages=taskPayload(StudioTurnResources.modelJson(JSON,request,REFERENCE),input.messages());
+            var messages=taskPayload(StudioTurnResources.modelJson(JSON,request,CHAPTER_GENERATION),input.messages());
             String wording = request.sourceRecall() == null ? "" : ChapterContinuationRecall.wordingGuidance(request.sourceRecall().excerpts());
             boolean includeWording = !wording.isEmpty() && fits(request, author + wording);
             if (includeWording) messages = List.of(messages.get(0),new ChatMessage("user",wording),messages.get(1));
             String model=client.modelName();long timeout=client.requestTimeoutMillis();
-            var node=JSON.readTree(client.completeJson(StudioTurnResources.prompt(GENERATE_PROMPT,REFERENCE),messages,budget).requireCompleteText());
+            var node=JSON.readTree(client.completeJson(StudioTurnResources.prompt(GENERATE_PROMPT,CHAPTER_GENERATION),messages,budget).requireCompleteText());
             var usage = new ArrayList<>(compact.stream().map(HistoryEntry::source).toList());
             for (var source : request.preceding()) usage.add(historySource(source, "FULL_TEXT", null));
             var reads = request.sourceRecall() == null ? List.<SourceRange>of() :
