@@ -3,7 +3,7 @@
 <p>
   <img alt="Java" src="https://img.shields.io/badge/Java-17-orange">
   <img alt="Spring Boot" src="https://img.shields.io/badge/Spring%20Boot-4.2-6DB33F">
-  <img alt="Tests" src="https://img.shields.io/badge/tests-1162%20passing-brightgreen">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-1207%20passing-brightgreen">
   <img alt="CI" src="https://github.com/zky43328/inkforge/actions/workflows/ci.yml/badge.svg">
   <img alt="Coverage" src="https://img.shields.io/badge/coverage-82%25%20(line)-brightgreen">
 </p>
@@ -16,10 +16,12 @@
 
 ## ✨ 核心亮点（面试可展开讲）
 
-1. **对话驱动 + 意图路由**：整个产品由一个输入框驱动，浏览器**不做**意图判断；后端把"作者这句话是要讨论 / 改大纲 / 采用 / 写下一章 / 记忆纠错"分类后交给对应业务。路由过程记录 `trace`，可离线 `replay` 与基准评测。
+1. **对话驱动 + 三层意图路由**：整个产品由一个输入框驱动，浏览器**不做**意图判断。后端先用**确定性阶段状态机**定"现在允许哪些动作"，再用**受控语义域路由**（模型结构化选择 + 原文 quote 依据校验）选动作；路由记 `trace`、可 `replay` 与评测。进一步演进为**动作工具化 + Agent Loop + 写操作确认门**（`studio.routing=action-loop` 可切，默认关、不影响旧行为）。
 2. **可靠写稿的一致性设计**：模型调用永远在业务/状态锁**之外**，提交阶段再复核"冻结依据"（大纲版本 / 要求版本 / 消息）、幂等 `operationId` 回执（重复请求复用原结果、不重复扣费）。
-3. **双存储无缝切换**：同一套业务代码，通过**仓储接口 + Spring Profile** 在"文件快照模式"与"MySQL 模式"间切换，业务层无 `if(数据库为空)` 分支（见下方架构与重构记录）。
-4. **可插拔 Agent Skills**：技能以声明式 `SKILL.md`（frontmatter 元数据 + references 资源）描述，启动装载为**不可变技能包**（版本 + **SHA-256 完整性校验** + 严格 schema + 体积预算），按平台/任务动态注入；**技能与工具权限分离**——只提供方法、不授予执行权限，防 prompt 注入与越权。
+3. **双存储无缝切换**：同一套业务代码，通过**仓储接口 + Spring Profile** 在"文件快照模式"与"MySQL 模式"间切换，业务层无 `if(数据库为空)` 分支。
+4. **可插拔 Agent Skills + 多技能按环节编排**：技能以声明式 `SKILL.md`（frontmatter 元数据 + `applies` 适用环节 + references 资源）描述，启动装载为**不可变技能包**（版本 + SHA-256 完整性校验 + 严格 schema + 体积预算）；一部作品可启用多个技能，按**当前写作环节**（大纲 / 章节 / 开头 / 钩子 / 文风）自动组合注入；**技能与工具权限分离**，防 prompt 注入与越权。
+5. **作者确认才采用（人在环）**：AI 只产出**待审稿**；采用正文走 `POST /works/{id}/chapters/adopt`、采用大纲走 `POST /works/{id}/outlines/{version}/accept`——**作者点确认才落地**，AI 无权自行采用/覆盖。
+6. **MCP 灵感搜集 + RAG 记忆召回**：MCP 只读工具接入"灵感讨论"阶段，帮作者搜集热梗 / 题材参考（不用于生成）；故事记忆支持语义召回（向量 / BM25 / 混合）并有离线召回评测（自造小集仅作相对对比，诚实标注）。
 
 ## 🧭 架构
 
@@ -112,7 +114,7 @@ docker compose up --build
 ./mvnw -Pcoverage test    # 额外生成 JaCoCo 覆盖率报告 -> target/site/jacoco/index.html
 ```
 
-- **1162** 个测试（单元 + HTTP + 文件/MySQL 集成），离线运行、真实模型调用为 0。
+- **1207** 个测试（单元 + HTTP + 文件/MySQL 集成），离线运行、真实模型调用为 0。
 - 覆盖率（JaCoCo）：约 **行 82%**（`mvn -Pcoverage test` 实时生成报告到 `target/site/jacoco`）。
 - CI：GitHub Actions（`.github/workflows/ci.yml`）在 JDK 17 上跑全量测试并上传覆盖率报告。
 
