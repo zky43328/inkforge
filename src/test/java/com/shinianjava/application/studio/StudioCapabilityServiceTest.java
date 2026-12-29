@@ -51,4 +51,14 @@ class StudioCapabilityServiceTest {
         var failure = assertThrows(ResponseStatusException.class, () -> svc.deleteServer("nope"));
         assertEquals(409, failure.getStatusCode().value());
     }
+
+    @Test
+    void lengthModeDefaultsToShortAndNormalizes() {
+        assertEquals("short", StudioCapabilityService.normalizeLengthMode(null));
+        assertEquals("short", StudioCapabilityService.normalizeLengthMode("SHORT"));
+        assertEquals("short", StudioCapabilityService.normalizeLengthMode("bogus"));
+        assertEquals("long", StudioCapabilityService.normalizeLengthMode("LONG"));
+        var twoArg = new StudioCapabilityService.WorkOptions(java.util.List.of(), java.util.List.of());
+        assertEquals("short", twoArg.lengthMode(), "两参构造默认 short（兼容旧调用）");
+    }
 }

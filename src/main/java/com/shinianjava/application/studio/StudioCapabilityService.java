@@ -45,7 +45,11 @@ public final class StudioCapabilityService {
     public record ServerInput(String id, String name, String endpoint) {}
     public record Server(String id, String name, String endpoint, List<McpTool> tools) {}
     public record Grant(String serverId, String toolName) {}
-    public record WorkOptions(List<String> skills, List<Grant> tools) {}
+    public record WorkOptions(List<String> skills, List<Grant> tools, String lengthMode) {
+        public WorkOptions(List<String> skills, List<Grant> tools) { this(skills, tools, "short"); }
+    }
+    /** 篇幅：short=短篇（召回走字面、省 embedding）；long=长篇（召回可走语义向量）。缺省 short。 */
+    public static String normalizeLengthMode(String mode) { return "long".equalsIgnoreCase(mode) ? "long" : "short"; }
     public record Catalog(List<SkillOption> skills, List<Server> servers) {}
     public record Document(Map<String, CustomSkill> skills, Map<String, Server> servers,
                            Map<String, WorkOptions> workOptions) {}
@@ -119,7 +123,7 @@ public final class StudioCapabilityService {
             var options = new HashMap<>(data.workOptions());
             if (previous != null && (!previous.endpoint().equals(server.endpoint()) || !previous.tools().equals(server.tools()))) {
                 options.replaceAll((work, value) -> new WorkOptions(value.skills(),
-                        value.tools().stream().filter(grant -> !id.equals(grant.serverId())).toList()));
+                        value.tools().stream().filter(grant -> !id.equals(grant.serverId())).toList(), value.lengthMode()));
             }
             save(new Document(data.skills(), servers, options));
             return catalog();
@@ -133,7 +137,7 @@ public final class StudioCapabilityService {
         var skills = new HashMap<>(data.skills());
         skills.remove(id);
         var options = new HashMap<>(data.workOptions());
-        options.replaceAll((work, value) -> new WorkOptions(value.skills().stream().filter(skill -> !id.equals(skill)).toList(), value.tools()));
+        options.replaceAll((work, value) -> new WorkOptions(value.skills().stream().filter(skill -> !id.equals(skill)).toList(), value.tools(), value.lengthMode()));
         save(new Document(skills, data.servers(), options));
         return catalog();
     }
@@ -145,7 +149,7 @@ public final class StudioCapabilityService {
         servers.remove(id);
         var options = new HashMap<>(data.workOptions());
         options.replaceAll((work, value) -> new WorkOptions(value.skills(),
-                value.tools().stream().filter(grant -> !id.equals(grant.serverId())).toList()));
+                value.tools().stream().filter(grant -> !id.equals(grant.serverId())).toList(), value.lengthMode()));
         save(new Document(data.skills(), servers, options));
         return catalog();
     }
@@ -163,7 +167,7 @@ public final class StudioCapabilityService {
             for (var skillId : options.skills()) loadSkill(skillId);
             for (var grant : options.tools()) findTool(data, grant);
             var normalized = new WorkOptions(options.skills().stream().distinct().toList(),
-                    options.tools().stream().distinct().toList());
+                    options.tools().stream().distinct().toList(), normalizeLengthMode(options.lengthMode()));
             var all = new HashMap<>(data.workOptions());
             if (normalized.equals(EMPTY)) all.remove(workId); else all.put(workId, normalized);
             save(new Document(data.skills(), data.servers(), all));

@@ -26,12 +26,13 @@ public final class ChapterSemanticRecall {
 
     private final boolean enabled;
     private final SemanticRecallRanker ranker;
+    @Autowired(required = false) private com.shinianjava.application.studio.StudioCapabilityService capabilities;
 
     @Autowired
     public ChapterSemanticRecall(ObjectProvider<EmbeddingClient> clients,
-                                 @Value("${chapter.recall.mode:lexical}") String mode) {
+                                 @Value("${chapter.recall.mode:auto}") String mode) {
         EmbeddingClient client = clients.getIfAvailable();
-        this.enabled = "vector".equalsIgnoreCase(mode) && client != null;
+        this.enabled = !"lexical".equalsIgnoreCase(mode) && client != null;
         this.ranker = this.enabled ? new SemanticRecallRanker(new CachingEmbeddingClient(client)) : null;
     }
 
@@ -51,6 +52,9 @@ public final class ChapterSemanticRecall {
     public ChapterContinuationRecall.Result locate(ChapterModel.Input input, List<Version> preceding,
                                                    int position, String author) {
         if (!enabled || preceding.size() < 2) return null;
+        // 召回模式随作品篇幅：短篇（short，默认）走字面、省 embedding；长篇（long）才用语义向量。
+        String workId = input.context() == null || input.context().basis() == null ? null : input.context().basis().workId();
+        if (workId == null || capabilities == null || !"long".equals(capabilities.options(workId).lengthMode())) return null;
         var earlier = preceding.subList(0, preceding.size() - 1);
         var candidates = new ArrayList<Candidate>();
         for (Version source : earlier) {
